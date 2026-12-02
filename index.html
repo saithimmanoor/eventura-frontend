@@ -1298,7 +1298,7 @@ function renderResults(location, dateLabel) {
   container.innerHTML = '';
   container.hidden = false;
 
-  document.getElementById('empty-state').hidden = true;
+  document.getElementById('empty-state').style.display = 'none';
 
   var total = allEvents.length;
   var shown = 0;
@@ -1385,7 +1385,7 @@ function buildCard(ev, cfg) {
       '</div>' +
       '<div class="card-footer">' +
         '<div class="' + priceClass + '">' + escHtml(ev.price || 'TBC') + '</div>' +
-        (ev.ticketUrl ? '<a class="ticket-btn" href="' + escHtml(ev.ticketUrl) + '" target="_blank" rel="noopener">Tickets →</a>' : '') +
+        (function(){ var url = ev.ticketUrl || ('https://www.google.com/search?q=' + encodeURIComponent(ev.name + (ev.city ? ' ' + ev.city : '') + ' tickets')); var label = ev.ticketUrl ? 'Tickets →' : 'Find Tickets →'; return '<a class="ticket-btn" href="' + escHtml(url) + '" target="_blank" rel="noopener">' + label + '</a>'; })() +
       '</div>' +
       '<div class="share-row">' +
         '<a class="share-btn" href="' + buildWhatsAppLink(ev) + '" target="_blank" rel="noopener">' +
@@ -1598,7 +1598,7 @@ function openShareBar() {
 
 // ── UI HELPERS ──
 function showLoading(msg) {
-  document.getElementById('empty-state').hidden = true;
+  document.getElementById('empty-state').style.display = 'none';
   document.getElementById('events-container').hidden = true;
   document.getElementById('load-more-btn').style.display = 'none';
   document.getElementById('loading-text').textContent = msg || 'Searching…';
@@ -1613,7 +1613,7 @@ function hideLoading() {
 }
 
 function showEmpty(msg) {
-  document.getElementById('empty-state').hidden = false;
+  document.getElementById('empty-state').style.display = 'flex';
   document.querySelector('.empty-title').textContent = 'No results';
   document.querySelector('.empty-sub').textContent = msg;
   document.getElementById('events-container').hidden = true;
