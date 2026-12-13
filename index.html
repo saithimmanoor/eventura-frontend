@@ -971,6 +971,7 @@ body::before {
     <div class="category-row" id="category-row">
       <button class="cat-chip" data-cat="all"><span class="cat-emoji">✨</span> All Events</button>
       <button class="cat-chip" data-cat="music"><span class="cat-emoji">🎵</span> Music</button>
+      <button class="cat-chip" data-cat="nightlife"><span class="cat-emoji">🪩</span> Nightlife</button>
       <button class="cat-chip" data-cat="food"><span class="cat-emoji">🍔</span> Food & Drink</button>
       <button class="cat-chip" data-cat="arts"><span class="cat-emoji">🎨</span> Arts & Culture</button>
       <button class="cat-chip" data-cat="comedy"><span class="cat-emoji">🎤</span> Comedy</button>
@@ -1057,7 +1058,8 @@ var savedEventIds = new Set();
 
 // Category config
 var CAT_CONFIG = {
-  music:    { label: 'Music & Nightlife',    color: '#7C3AED', bg: 'rgba(124,58,237,0.1)',  emoji: '🎵' },
+  music:    { label: 'Music & Concerts',     color: '#7C3AED', bg: 'rgba(124,58,237,0.1)',  emoji: '🎵' },
+  nightlife:{ label: 'Nightlife & Clubs',    color: '#4F46E5', bg: 'rgba(79,70,229,0.1)',   emoji: '🪩' },
   food:     { label: 'Food & Drink',          color: '#D97706', bg: 'rgba(217,119,6,0.1)',   emoji: '🍔' },
   arts:     { label: 'Arts & Culture',        color: '#DB2777', bg: 'rgba(219,39,119,0.1)',  emoji: '🎨' },
   comedy:   { label: 'Comedy',                color: '#CA8A04', bg: 'rgba(202,138,4,0.1)',   emoji: '🎤' },
@@ -1202,9 +1204,10 @@ async function runSearch() {
 
   var systemPrompt = `You are an event discovery agent. Search for real upcoming events and return a JSON array. Be fast — do 1-2 searches maximum.
 
-Each event: {"id":"unique","name":"Event name","category":"music|food|arts|comedy|festivals|sports|wellness|family|learning|themed","date":"e.g. Sat 21 Nov 2026","time":"e.g. 20:00 or TBC","venue":"Venue name","city":"City","address":"Address or null","description":"One sentence.","price":"e.g. €15 or Free","ticketUrl":"URL","lat":null,"lng":null}
+Each event: {"id":"unique","name":"Event name","category":"music|nightlife|food|arts|comedy|festivals|sports|wellness|family|learning|themed","date":"e.g. Sat 21 Nov 2026","time":"e.g. 20:00 or TBC","venue":"Venue name","city":"City","address":"Address or null","description":"One sentence.","price":"e.g. €15 or Free","ticketUrl":"URL","lat":null,"lng":null}
 
-Return ONLY a valid JSON array of 6-10 events. No markdown, no commentary, no extra text.`;
+Return ONLY a valid JSON array of 6-10 events. No markdown, no commentary, no extra text.
+Use category "nightlife" for nightclub nights, DJ sets, raves, club parties and late-night bar events (check Resident Advisor, Dice.fm and club websites); use "music" for concerts and live gigs.`;
 
   var userMsg = `Find 6-10 upcoming events in ${location} from ${dateRange.from} to ${dateRange.to}. Categories: ${cats.join(', ')}. Return JSON array only.`;
 
@@ -1257,11 +1260,11 @@ Return ONLY a valid JSON array of 6-10 events. No markdown, no commentary, no ex
     }
 
     // Extract text
-    var textBlock = finalData.content.find(function(b) { return b.type === 'text'; });
-    var rawText = textBlock ? textBlock.text : '';
+    // Join every text block: with web search, the first block is often a short intro before the JSON
+    var rawText = (finalData.content || []).filter(function(b) { return b.type === 'text'; }).map(function(b) { return b.text; }).join('\n');
 
     // Parse JSON from response
-    var jsonMatch = rawText.match(/\[[\s\S]*\]/);
+    var jsonMatch = rawText.match(/\[\s*\{[\s\S]*\}\s*\]/);
     if (!jsonMatch) throw new Error('No event data in response');
 
     var events = JSON.parse(jsonMatch[0]);
