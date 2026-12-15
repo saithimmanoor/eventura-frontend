@@ -1,1654 +1,943 @@
-<meta name="claude:viewport-fit-sides" content="cover">
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Eventura</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap">
-
+<meta name="description" content="Eventura finds real upcoming events near you with live AI web search: nights out, gigs, festivals, food, arts and more.">
+<meta name="theme-color" content="#0c0c0d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Inter+Tight:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-/* ── Layout: sticky search header, scrollable results, map panel ── */
-:root {
-  --bg: #F7F6F4;
-  --bg2: #FFFFFF;
-  --bg3: #EFEDE9;
-  --fg: #1A1917;
-  --fg2: #5A5752;
-  --fg3: #8C8884;
-  --accent: #C8553D;
-  --accent2: #E8927A;
-  --border: #E0DDD8;
-  --card-shadow: 0 1px 3px rgba(26,25,23,0.08), 0 4px 12px rgba(26,25,23,0.05);
-  --radius: 12px;
-  --font-display: 'DM Serif Display', Georgia, serif;
-  --font-body: 'DM Sans', system-ui, sans-serif;
+/* ── Afterhours design tokens ── */
+:root{
+  --bg:#0c0c0d; --bg2:#161618; --bg3:#1f1f22; --line:#2a2a2e;
+  --ink:#f2f0eb; --ink2:#bdbbb5; --ink3:#8b8a86;
+  --acc:#ff4127; --acc-ink:#0c0c0d;
+  --shadow:0 24px 60px -24px rgba(0,0,0,.7);
+  --display:"Archivo","Arial Black",system-ui,sans-serif;
+  --body:"Inter Tight",system-ui,-apple-system,sans-serif;
+  --r:14px;
+  color-scheme:dark;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #181715;
-    --bg2: #242220;
-    --bg3: #2E2C29;
-    --fg: #F0EEE9;
-    --fg2: #A8A49E;
-    --fg3: #6E6A64;
-    --accent: #E06B52;
-    --accent2: #C8553D;
-    --border: #3A3835;
-    --card-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.2);
-    color-scheme: dark;
-  }
+:root[data-theme="light"]{
+  --bg:#f2f0eb; --bg2:#ffffff; --bg3:#e8e5de; --line:#d9d5cc;
+  --ink:#0c0c0d; --ink2:#3d3c39; --ink3:#6f6d68;
+  --acc:#e8321b; --acc-ink:#ffffff;
+  --shadow:0 24px 50px -28px rgba(30,20,10,.35);
+  color-scheme:light;
 }
-:root[data-theme="dark"] {
-  --bg: #181715;
-  --bg2: #242220;
-  --bg3: #2E2C29;
-  --fg: #F0EEE9;
-  --fg2: #A8A49E;
-  --fg3: #6E6A64;
-  --accent: #E06B52;
-  --accent2: #C8553D;
-  --border: #3A3835;
-  --card-shadow: 0 1px 3px rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.2);
-  color-scheme: dark;
-}
+*,*::before,*::after{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);-webkit-font-smoothing:antialiased;overflow-x:clip;min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.gut{padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
+.wrap{max-width:1320px;margin:0 auto}
+[hidden]{display:none!important}
 
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+/* ── HEADER / HERO ── */
+#hero{position:relative;padding-top:max(20px,env(safe-area-inset-top,0px));padding-bottom:22px;overflow:hidden;isolation:isolate}
+#hero::before{content:"";position:absolute;inset:-40% -10% auto auto;width:70vw;height:70vw;max-width:900px;max-height:900px;background:radial-gradient(closest-side,color-mix(in srgb,var(--acc) 28%,transparent),transparent 70%);z-index:-1;pointer-events:none}
+.topline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:clamp(20px,4vw,40px)}
+.logo{font:900 26px/1 var(--display);font-stretch:125%;letter-spacing:-.02em;text-decoration:none}
+.logo em{font-style:normal;color:var(--acc)}
+.top-actions{display:flex;gap:8px}
+.ghost{height:44px;min-width:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:transparent;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:500;color:var(--ink2);transition:border-color .2s,color .2s,background .2s}
+.ghost:hover{border-color:var(--ink);color:var(--ink)}
+.ghost .n{background:var(--acc);color:var(--acc-ink);border-radius:999px;font-size:12px;font-weight:700;padding:1px 7px}
+h1{font:900 clamp(36px,7vw,84px)/.95 var(--display);font-stretch:118%;letter-spacing:-.025em;margin:0 0 clamp(18px,3vw,28px);max-width:14ch}
 
-html, body {
-  height: 100%;
-  font-family: var(--font-body);
-  background: var(--bg);
-  color: var(--fg);
-  -webkit-font-smoothing: antialiased;
-}
+.searchbar{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;background:var(--bg2);border:1px solid var(--line);border-radius:18px;padding:8px;box-shadow:var(--shadow);max-width:860px}
+.field{display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:12px;background:var(--bg3);min-height:52px}
+.field svg{flex:none;color:var(--ink3)}
+#location-input{flex:1;border:0;background:transparent;outline:none;font-size:17px;padding:14px 0;width:100%}
+#location-input::placeholder{color:var(--ink3)}
+#radius{border:0;background:var(--bg3);border-radius:12px;padding:0 34px 0 14px;min-height:52px;font-size:16px;cursor:pointer;appearance:none;-webkit-appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238b8a86' stroke-width='2' fill='none'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+#search-btn{min-height:52px;padding:0 26px;border:0;border-radius:12px;background:var(--acc);color:var(--acc-ink);font:800 16px var(--display);font-stretch:110%;cursor:pointer;transition:transform .15s,filter .2s}
+#search-btn:hover{filter:brightness(1.08)}
+#search-btn:active{transform:scale(.97)}
+#search-btn:disabled{opacity:.55;cursor:progress}
+@media(max-width:640px){.searchbar{grid-template-columns:minmax(0,1fr) auto}.searchbar .field{grid-column:1/-1}#search-btn{padding:0 20px}}
 
-/* Safe area for fixed header */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0 0 auto;
-  height: env(safe-area-inset-top, 0px);
-  background: var(--bg2);
-  z-index: 100;
-}
+.filters{margin-top:18px;display:grid;gap:10px}
+.chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0;-webkit-overflow-scrolling:touch}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;white-space:nowrap;height:40px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink2);font-size:14px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .18s}
+.chip:hover{border-color:var(--ink3);color:var(--ink)}
+.chip.active{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.chip .dot{width:8px;height:8px;border-radius:50%;flex:none}
+#custom-date-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#custom-date-row input{min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg2);font-size:16px}
+#custom-date-row span{color:var(--ink3);font-size:14px}
 
-/* ── APP SHELL ── */
-#app {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
+/* ── RESULTS BAR ── */
+#bar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding-top:10px;padding-bottom:10px}
+.bar-in{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#bar-title{font:800 clamp(18px,2.4vw,24px)/1.1 var(--display);font-stretch:110%;margin:0}
+#result-count{color:var(--ink3);font-size:14px;margin-left:8px;font-family:var(--body);font-weight:500}
+.bar-right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:flex;background:var(--bg3);border-radius:999px;padding:3px}
+.seg button{height:38px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--ink3);font-size:14px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.seg button.active{background:var(--bg2);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.2)}
+#result-tabs{margin-top:10px}
+@media(max-width:640px){#bar{position:static}}
+#result-tabs:empty{display:none}
 
-/* ── HEADER ── */
-#header {
-  position: sticky;
-  top: env(safe-area-inset-top, 0px);
-  z-index: 50;
-  background: var(--bg2);
-  border-bottom: 1px solid var(--border);
-  padding: 14px max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+/* ── CONTENT LAYOUT ── */
+#content{padding-top:24px;padding-bottom:120px}
+#layout{display:grid;gap:24px}
+#map-wrap{display:none;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:var(--bg2);position:relative}
+#map{width:100%;height:100%;background:var(--bg3)}
+.view-map #cards-panel{display:none}
+.view-map #map-wrap{display:block;height:calc(100vh - 150px);min-height:420px}
+.view-split #layout{grid-template-columns:minmax(0,440px) minmax(0,1fr)}
+.view-split #map-wrap{display:block;position:sticky;top:84px;height:calc(100vh - 110px);min-height:420px}
+.view-split .events-grid{grid-template-columns:minmax(0,1fr)}
+@media(max-width:860px){
+  .view-split #layout{grid-template-columns:minmax(0,1fr)}
+  .view-split #map-wrap{position:relative;top:0;height:46vh;min-height:300px;order:-1}
 }
+#map-note{position:absolute;left:12px;bottom:12px;z-index:500;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--ink2);max-width:calc(100% - 24px)}
 
-.header-top {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
-}
+/* ── STATES ── */
+.state{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:clamp(24px,6vw,64px) 0;max-width:620px}
+.state h2{font:900 clamp(28px,4vw,44px)/1 var(--display);font-stretch:115%;margin:0;letter-spacing:-.02em}
+.state p{margin:0;color:var(--ink2);font-size:17px}
+.ideas{display:flex;gap:8px;flex-wrap:wrap}
+.ideas button{height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);cursor:pointer;font-size:15px;color:var(--ink2)}
+.ideas button:hover{border-color:var(--acc);color:var(--ink)}
+#loading-text{font:700 15px var(--body);color:var(--ink2);display:flex;align-items:center;gap:10px}
+.pulse{width:10px;height:10px;border-radius:50%;background:var(--acc);animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.1)}}
 
-.logo {
-  font-family: var(--font-display);
-  font-size: 1.5rem;
-  color: var(--accent);
-  letter-spacing: -0.02em;
-  flex-shrink: 0;
-}
+/* ── CARDS ── */
+.category-section{margin-bottom:36px}
+.category-header{display:flex;align-items:baseline;gap:12px;margin:0 0 14px}
+.category-header h3{font:800 22px/1.1 var(--display);font-stretch:112%;margin:0}
+.category-header span{color:var(--ink3);font-size:14px}
+.events-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+.event-card{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;display:flex;flex-direction:column;transition:transform .25s cubic-bezier(.2,.7,.2,1),border-color .25s,box-shadow .25s;animation:rise .55s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0) * 60ms)}
+.event-card.link{cursor:pointer}
+.event-card:hover{transform:translateY(-4px);border-color:var(--acc);box-shadow:var(--shadow)}
+.event-card.flash{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 40%,transparent)}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.art{position:relative;min-height:150px;padding:16px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;color:#fff;overflow:hidden}
+.art::after{content:"";position:absolute;inset:0;background:radial-gradient(120% 80% at 100% 0%,rgba(255,255,255,.18),transparent 55%);pointer-events:none}
+.bigdate{font:900 46px/.88 var(--display);font-stretch:125%;letter-spacing:-.02em;position:relative;z-index:1}
+.bigdate small{display:block;font:600 14px/1.2 var(--body);letter-spacing:0;margin-bottom:6px;opacity:.85}
+.bigdate.raw{font-size:24px;line-height:1.05}
+.card-actions{position:relative;z-index:1;display:flex;gap:6px;align-self:flex-start}
+.icon-btn{width:40px;height:40px;border-radius:50%;border:0;background:rgba(0,0,0,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#fff;cursor:pointer;display:grid;place-items:center;transition:background .2s,transform .15s}
+.icon-btn:hover{background:rgba(0,0,0,.6);transform:scale(1.06)}
+.icon-btn.saved{background:#fff;color:#0c0c0d}
+.card-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card-cat{font-size:13px;color:var(--ink3);display:flex;align-items:center;gap:7px}
+.card-cat i{width:8px;height:8px;border-radius:50%}
+.card-title{font:800 20px/1.12 var(--display);font-stretch:105%;margin:0;text-wrap:balance}
+.card-venue{font-size:14px;color:var(--ink2)}
+.card-desc{font-size:14px;color:var(--ink3);margin:2px 0 4px}
+.card-foot{margin-top:auto;padding-top:12px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.card-price{font-weight:600;font-size:15px;font-variant-numeric:tabular-nums}
+.card-price.free{color:#3ddc84}
+:root[data-theme="light"] .card-price.free{color:#0f8a4a}
+.ticket-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border-radius:999px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:600;font-size:14px;transition:background .2s,color .2s}
+.ticket-btn:hover{background:var(--acc);color:var(--acc-ink)}
+.share-row{display:flex;gap:6px;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 16px 12px}
+.share-btn{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink3);font-size:13px;text-decoration:none;cursor:pointer;transition:all .18s}
+.share-btn:hover{border-color:var(--ink3);color:var(--ink)}
+.skel{background:var(--bg2);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.skel .a{height:150px;background:linear-gradient(100deg,var(--bg3) 30%,color-mix(in srgb,var(--bg3) 60%,var(--line)) 50%,var(--bg3) 70%) 0 0/300% 100%;animation:shimmer 1.4s linear infinite}
+.skel .l{height:14px;margin:14px 16px 0;border-radius:6px;background:var(--bg3)}
+.skel .l.s{width:55%;margin-bottom:18px}
+@keyframes shimmer{to{background-position:-300% 0}}
 
-.logo span {
-  color: var(--fg);
-}
+#load-more-btn{display:none;width:100%;margin-top:8px;min-height:52px;border:1px dashed var(--line);border-radius:var(--r);background:transparent;color:var(--ink2);font-size:15px;cursor:pointer}
+#load-more-btn:hover{border-color:var(--acc);color:var(--ink)}
 
-.search-row {
-  display: flex;
-  gap: 8px;
-  flex: 1;
-}
+/* ── SHARE SHEET / TOAST ── */
+#share-results-bar{position:fixed;z-index:60;left:50%;bottom:max(16px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(520px,calc(100% - 32px));background:var(--bg2);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);padding:16px;display:none;flex-direction:column;gap:12px}
+#share-results-bar.visible{display:flex;animation:rise .3s both}
+.share-bar-title{font:800 18px var(--display);font-stretch:110%}
+.share-bar-btns{display:flex;gap:8px;flex-wrap:wrap}
+.share-bar-btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--bg3);text-decoration:none;font-weight:500;font-size:14px;cursor:pointer}
+.share-bar-btn:hover{border-color:var(--acc)}
+.share-bar-close{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;background:none;color:var(--ink3);font-size:22px;cursor:pointer;border-radius:50%}
+#toast{position:fixed;left:50%;bottom:max(90px,calc(env(safe-area-inset-bottom,0px) + 90px));transform:translateX(-50%) translateY(16px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:999px;font-size:14px;font-weight:600;opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;z-index:200;white-space:nowrap}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
-.search-input-wrap {
-  position: relative;
-  flex: 1;
-}
+/* ── LEAFLET THEMING ── */
+.leaflet-container{font-family:var(--body);background:var(--bg3)}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg2);color:var(--ink);border-radius:12px}
+.leaflet-popup-content{margin:12px 14px;font-size:14px;line-height:1.4}
+.leaflet-popup-content b{font:800 15px var(--display);display:block;margin-bottom:2px}
+.leaflet-popup-content a{color:var(--acc);font-weight:600}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--bg2) 80%,transparent)!important;color:var(--ink3)!important}
+.leaflet-control-attribution a{color:var(--ink2)!important}
+.leaflet-bar a{background:var(--bg2)!important;color:var(--ink)!important;border-color:var(--line)!important}
 
-.search-input-wrap svg {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--fg3);
-  pointer-events: none;
-}
+footer{color:var(--ink3);font-size:13px;padding-bottom:40px}
 
-#location-input {
-  width: 100%;
-  padding: 10px 12px 10px 38px;
-  border: 1.5px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg3);
-  color: var(--fg);
-  font-family: var(--font-body);
-  font-size: 0.9375rem;
-  transition: border-color 0.15s;
-  outline: none;
-}
-#location-input::placeholder { color: var(--fg3); }
-#location-input:focus { border-color: var(--accent); background: var(--bg2); }
-
-#search-btn {
-  padding: 10px 18px;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  font-family: var(--font-body);
-  font-size: 0.9375rem;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s, transform 0.1s;
-  flex-shrink: 0;
-}
-#search-btn:hover { background: var(--accent2); }
-#search-btn:active { transform: scale(0.97); }
-#search-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-
-/* Date range tabs */
-.date-tabs {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding-bottom: 12px;
-  -webkit-overflow-scrolling: touch;
-}
-.date-tabs::-webkit-scrollbar { display: none; }
-
-.date-tab {
-  padding: 6px 14px;
-  border: 1.5px solid var(--border);
-  border-radius: 20px;
-  background: transparent;
-  color: var(--fg2);
-  font-family: var(--font-body);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s;
-  flex-shrink: 0;
-}
-.date-tab:hover { border-color: var(--accent); color: var(--accent); }
-.date-tab.active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
-
-/* Custom date row */
-#custom-date-row {
-  display: flex;
-  gap: 8px;
-  padding-bottom: 12px;
-  align-items: center;
-}
-#custom-date-row input[type="date"] {
-  flex: 1;
-  padding: 7px 10px;
-  border: 1.5px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg3);
-  color: var(--fg);
-  font-family: var(--font-body);
-  font-size: 0.875rem;
-  outline: none;
-}
-#custom-date-row input[type="date"]:focus { border-color: var(--accent); }
-#custom-date-row span { color: var(--fg3); font-size: 0.875rem; flex-shrink: 0; }
-
-/* Category chips */
-.category-row {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding-bottom: 14px;
-  -webkit-overflow-scrolling: touch;
-}
-.category-row::-webkit-scrollbar { display: none; }
-
-.cat-chip {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  border: 1.5px solid var(--border);
-  border-radius: 20px;
-  background: transparent;
-  color: var(--fg2);
-  font-family: var(--font-body);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: all 0.15s;
-  flex-shrink: 0;
-}
-.cat-chip:hover { border-color: var(--accent); color: var(--accent); }
-.cat-chip.active {
-  background: var(--fg);
-  border-color: var(--fg);
-  color: var(--bg);
-}
-.cat-chip .cat-emoji { font-size: 0.875rem; }
-
-/* ── MAIN CONTENT ── */
-#main {
-  flex: 1;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-/* View toggle */
-#view-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px max(16px, env(safe-area-inset-left, 0px));
-  border-bottom: 1px solid var(--border);
-  background: var(--bg);
-  gap: 12px;
-}
-
-.view-toggle {
-  display: flex;
-  gap: 2px;
-  background: var(--bg3);
-  border-radius: 8px;
-  padding: 3px;
-  flex-shrink: 0;
-}
-.view-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--fg3);
-  font-family: var(--font-body);
-  font-size: 0.8125rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-.view-btn.active {
-  background: var(--bg2);
-  color: var(--fg);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.08);
-}
-.view-btn svg { flex-shrink: 0; }
-
-#result-count {
-  font-size: 0.875rem;
-  color: var(--fg3);
-  font-variant-numeric: tabular-nums;
-}
-
-/* ── CONTENT AREA ── */
-#content-area {
-  flex: 1;
-  overflow: hidden;
-  display: flex;
-}
-
-/* Cards panel */
-#cards-panel {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px max(16px, env(safe-area-inset-right, 0px)) 80px max(16px, env(safe-area-inset-left, 0px));
-  min-width: 0;
-}
-
-/* Map panel */
-#map-panel {
-  flex: 1;
-  overflow: hidden;
-  min-width: 0;
-  background: var(--bg3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-}
-
-/* Split view: cards left, map right on desktop */
-.view-split #cards-panel { flex: 0 0 420px; border-right: 1px solid var(--border); }
-.view-split #map-panel { flex: 1; }
-.view-cards #map-panel { display: none; }
-.view-cards #cards-panel { flex: 1; }
-.view-map #cards-panel { display: none; }
-.view-map #map-panel { flex: 1; }
-
-/* ── EMPTY / LOADING STATES ── */
-#empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 60px 24px;
-  text-align: center;
-  gap: 12px;
-  height: 100%;
-}
-.empty-icon {
-  font-size: 3rem;
-  opacity: 0.4;
-}
-.empty-title {
-  font-family: var(--font-display);
-  font-size: 1.375rem;
-  color: var(--fg);
-}
-.empty-sub {
-  font-size: 0.9375rem;
-  color: var(--fg3);
-  max-width: 280px;
-  line-height: 1.5;
-}
-
-#loading-state {
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 60px 24px;
-  gap: 16px;
-  height: 100%;
-}
-.spinner {
-  width: 36px;
-  height: 36px;
-  border: 3px solid var(--border);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-}
-@keyframes spin { to { transform: rotate(360deg); } }
-.loading-text {
-  font-size: 0.9375rem;
-  color: var(--fg3);
-}
-
-/* ── EVENT CARDS ── */
-.events-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.event-card {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--card-shadow);
-  overflow: hidden;
-  transition: box-shadow 0.2s, transform 0.15s;
-}
-.event-card[style*="cursor"] { cursor: pointer; }
-.event-card:hover {
-  box-shadow: 0 4px 16px rgba(26,25,23,0.12), 0 8px 32px rgba(26,25,23,0.08);
-  transform: translateY(-2px);
-}
-
-.card-color-bar {
-  height: 3px;
-  width: 100%;
-}
-
-.card-body {
-  padding: 16px;
-}
-
-.card-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-.card-title {
-  font-family: var(--font-display);
-  font-size: 1.0625rem;
-  line-height: 1.3;
-  color: var(--fg);
-  text-wrap: balance;
-  flex: 1;
-  min-width: 0;
-}
-
-.card-actions {
-  display: flex;
-  gap: 4px;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.icon-btn {
-  width: 32px;
-  height: 32px;
-  border: 1.5px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg3);
-  color: var(--fg3);
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s;
-  flex-shrink: 0;
-}
-.icon-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--bg2); }
-.icon-btn.saved { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
-.icon-btn.bookmarked { border-color: #F59E0B; color: #F59E0B; }
-
-.card-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-
-.meta-item {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.8125rem;
-  color: var(--fg2);
-}
-.meta-item svg { color: var(--fg3); flex-shrink: 0; }
-
-.card-type-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
-  border-radius: 20px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  margin-bottom: 10px;
-}
-
-.card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-  flex-wrap: wrap;
-}
-
-.card-price {
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--fg);
-  font-variant-numeric: tabular-nums;
-}
-.card-price.free { color: #16A34A; }
-
-.ticket-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 14px;
-  background: var(--accent);
-  color: #fff;
-  text-decoration: none;
-  border-radius: 7px;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  transition: background 0.15s;
-}
-.ticket-btn:hover { background: var(--accent2); }
-
-/* Share row */
-.share-row {
-  display: flex;
-  gap: 6px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-.share-btn {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 11px;
-  border: 1.5px solid var(--border);
-  border-radius: 7px;
-  background: transparent;
-  color: var(--fg2);
-  font-size: 0.8125rem;
-  cursor: pointer;
-  transition: all 0.15s;
-  text-decoration: none;
-}
-.share-btn:hover { border-color: var(--accent); color: var(--accent); }
-.share-btn svg { flex-shrink: 0; }
-.cal-btn { cursor: pointer; }
-
-/* Category section headers */
-.category-section { margin-bottom: 8px; }
-.category-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 0 10px;
-}
-.category-header-title {
-  font-family: var(--font-display);
-  font-size: 1.125rem;
-  color: var(--fg);
-}
-.category-header-count {
-  font-size: 0.8125rem;
-  color: var(--fg3);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Load more */
-#load-more-btn {
-  display: none;
-  width: 100%;
-  margin-top: 16px;
-  padding: 12px;
-  border: 1.5px dashed var(--border);
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--fg2);
-  font-family: var(--font-body);
-  font-size: 0.9375rem;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-#load-more-btn:hover { border-color: var(--accent); color: var(--accent); }
-
-/* ── MAP ── */
-#map-placeholder {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  color: var(--fg3);
-  font-size: 0.9375rem;
-  text-align: center;
-  padding: 32px;
-}
-#map-placeholder svg { opacity: 0.3; }
-
-#map-frame-wrap {
-  display: none;
-  width: 100%;
-  height: 100%;
-  flex-direction: column;
-}
-#map-links-list {
-  overflow-y: auto;
-  flex: 1;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.map-event-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  text-decoration: none;
-  color: var(--fg);
-  font-size: 0.875rem;
-  transition: border-color 0.15s;
-}
-.map-event-row:hover { border-color: var(--accent); }
-.map-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-.map-event-info { flex: 1; min-width: 0; }
-.map-event-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.map-event-venue { font-size: 0.8125rem; color: var(--fg3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.open-maps-btn {
-  display: block;
-  text-align: center;
-  padding: 10px;
-  background: var(--accent);
-  color: #fff;
-  text-decoration: none;
-  font-size: 0.875rem;
-  font-weight: 500;
-  transition: background 0.15s;
-  flex-shrink: 0;
-}
-.open-maps-btn:hover { background: var(--accent2); }
-
-/* ── SHARE ALL RESULTS ── */
-#share-results-bar {
-  display: none;
-  position: fixed;
-  bottom: max(16px, env(safe-area-inset-bottom, 0px));
-  left: max(16px, env(safe-area-inset-left, 0px));
-  right: max(16px, env(safe-area-inset-right, 0px));
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: 0 4px 24px rgba(0,0,0,0.15);
-  padding: 12px 16px;
-  display: none;
-  flex-direction: column;
-  gap: 10px;
-  z-index: 40;
-}
-#share-results-bar.visible { display: flex; }
-.share-bar-title { font-size: 0.875rem; font-weight: 600; color: var(--fg); }
-.share-bar-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.share-bar-btn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border: 1.5px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg3);
-  color: var(--fg);
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s;
-  text-decoration: none;
-}
-.share-bar-btn:hover { border-color: var(--accent); color: var(--accent); }
-.share-bar-close {
-  position: absolute;
-  top: 10px;
-  right: 12px;
-  background: none;
-  border: none;
-  color: var(--fg3);
-  cursor: pointer;
-  font-size: 1.25rem;
-  line-height: 1;
-}
-
-/* ── TOAST ── */
-#toast {
-  position: fixed;
-  bottom: max(80px, calc(env(safe-area-inset-bottom, 0px) + 80px));
-  left: 50%;
-  transform: translateX(-50%) translateY(20px);
-  background: var(--fg);
-  color: var(--bg);
-  padding: 10px 18px;
-  border-radius: 8px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  opacity: 0;
-  transition: opacity 0.2s, transform 0.2s;
-  pointer-events: none;
-  z-index: 200;
-  white-space: nowrap;
-}
-#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-/* ── PROXY CONFIG MODAL ── */
-#config-modal {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.5);
-  z-index: 300;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
-}
-#config-modal[hidden] { display: none !important; }
-.config-box {
-  background: var(--bg2);
-  border-radius: 16px;
-  padding: 28px 24px;
-  max-width: 440px;
-  width: 100%;
-  box-shadow: 0 8px 40px rgba(0,0,0,0.3);
-}
-.config-title {
-  font-family: var(--font-display);
-  font-size: 1.375rem;
-  margin-bottom: 8px;
-  color: var(--fg);
-}
-.config-sub {
-  font-size: 0.9375rem;
-  color: var(--fg2);
-  margin-bottom: 20px;
-  line-height: 1.5;
-}
-.config-label {
-  display: block;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--fg2);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  margin-bottom: 6px;
-}
-#proxy-url-input {
-  width: 100%;
-  padding: 11px 14px;
-  border: 1.5px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg3);
-  color: var(--fg);
-  font-family: var(--font-body);
-  font-size: 0.9375rem;
-  margin-bottom: 16px;
-  outline: none;
-}
-#proxy-url-input:focus { border-color: var(--accent); }
-#save-proxy-btn {
-  width: 100%;
-  padding: 12px;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  font-family: var(--font-body);
-  font-size: 1rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-#save-proxy-btn:hover { background: var(--accent2); }
-.config-note {
-  margin-top: 12px;
-  font-size: 0.8125rem;
-  color: var(--fg3);
-  line-height: 1.5;
-}
-
-/* ── NOTION SAVE MODAL ── */
-#notion-modal {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.5);
-  z-index: 300;
-  display: none;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 0;
-}
-#notion-modal.open { display: flex; }
-.notion-sheet {
-  background: var(--bg2);
-  border-radius: 16px 16px 0 0;
-  padding: 24px max(20px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px));
-  width: 100%;
-  max-width: 540px;
-  box-shadow: 0 -4px 32px rgba(0,0,0,0.2);
-}
-.sheet-handle {
-  width: 40px;
-  height: 4px;
-  background: var(--border);
-  border-radius: 2px;
-  margin: 0 auto 20px;
-}
-.sheet-title {
-  font-family: var(--font-display);
-  font-size: 1.125rem;
-  margin-bottom: 16px;
-  color: var(--fg);
-}
-.notion-event-preview {
-  background: var(--bg3);
-  border-radius: 8px;
-  padding: 12px 14px;
-  margin-bottom: 16px;
-  font-size: 0.9375rem;
-  color: var(--fg);
-  line-height: 1.5;
-}
-.notion-event-preview strong { font-weight: 600; }
-.notion-notes-label {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--fg2);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  margin-bottom: 6px;
-  display: block;
-}
-#notion-notes {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1.5px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg3);
-  color: var(--fg);
-  font-family: var(--font-body);
-  font-size: 0.9375rem;
-  resize: vertical;
-  min-height: 70px;
-  margin-bottom: 16px;
-  outline: none;
-}
-#notion-notes:focus { border-color: var(--accent); }
-.notion-sheet-btns { display: flex; gap: 8px; }
-#notion-save-btn {
-  flex: 1;
-  padding: 12px;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  border-radius: 8px;
-  font-family: var(--font-body);
-  font-size: 0.9375rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background 0.15s;
-}
-#notion-save-btn:hover { background: var(--accent2); }
-#notion-cancel-btn {
-  padding: 12px 18px;
-  background: var(--bg3);
-  color: var(--fg2);
-  border: 1.5px solid var(--border);
-  border-radius: 8px;
-  font-family: var(--font-body);
-  font-size: 0.9375rem;
-  cursor: pointer;
-}
-
-/* ── MOBILE adjustments ── */
-@media (max-width: 700px) {
-  .view-split #cards-panel { flex: 1; border-right: none; }
-  .view-split #map-panel { display: none; }
-  .view-split.mobile-map #cards-panel { display: none; }
-  .view-split.mobile-map #map-panel { display: flex; flex: 1; }
-  .logo { font-size: 1.25rem; }
-  #search-btn { padding: 10px 14px; }
-}
-
-@media (min-width: 701px) {
-  .header-top { gap: 16px; }
-  .events-grid { gap: 14px; }
-}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+</head>
+<body>
 
-<!-- CONFIG MODAL -->
-<div id="config-modal">
-  <div class="config-box">
-    <div class="config-title">Connect Eventura</div>
-    <p class="config-sub">Enter your Railway backend URL to enable event search. This is set once and saved to your browser.</p>
-    <label class="config-label" for="proxy-url-input">Backend URL</label>
-    <input id="proxy-url-input" type="text" placeholder="https://your-app.up.railway.app" autocomplete="off" spellcheck="false">
-    <button id="save-proxy-btn">Save & Continue</button>
-    <p class="config-note">Don't have a backend yet? Follow the setup guide to deploy one to Railway in about 5 minutes.</p>
-  </div>
-</div>
+<div id="toast" role="status" aria-live="polite"></div>
 
-<!-- NOTION SAVE MODAL -->
-<div id="notion-modal">
-  <div class="notion-sheet">
-    <div class="sheet-handle"></div>
-    <div class="sheet-title">Save to Eventura</div>
-    <div class="notion-event-preview" id="notion-preview"></div>
-    <label class="notion-notes-label" for="notion-notes">Notes (optional)</label>
-    <textarea id="notion-notes" placeholder="Why you want to go, who to bring…"></textarea>
-    <div class="notion-sheet-btns">
-      <button id="notion-cancel-btn">Cancel</button>
-      <button id="notion-save-btn">Save to Notion</button>
-    </div>
-  </div>
-</div>
-
-<!-- TOAST -->
-<div id="toast"></div>
-
-<!-- SHARE BAR -->
-<div id="share-results-bar">
-  <button class="share-bar-close" id="share-bar-close">×</button>
-  <div class="share-bar-title">Share results</div>
+<div id="share-results-bar" role="dialog" aria-label="Share results">
+  <button class="share-bar-close" id="share-bar-close" aria-label="Close">×</button>
+  <div class="share-bar-title">Share these events</div>
   <div class="share-bar-btns" id="share-bar-btns"></div>
 </div>
 
-<!-- APP -->
-<div id="app">
-  <!-- HEADER -->
-  <div id="header">
-    <div class="header-top">
-      <div class="logo">Even<span>tura</span></div>
-      <div class="search-row">
-        <div class="search-input-wrap">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-          <input id="location-input" type="text" placeholder="City, e.g. Amsterdam" autocomplete="off" spellcheck="false">
-        </div>
-        <button id="search-btn">Search</button>
+<header id="hero" class="gut">
+  <div class="wrap">
+    <div class="topline">
+      <a class="logo" href="./">Even<em>tura</em></a>
+      <div class="top-actions">
+        <button class="ghost" id="saved-btn" title="Saved events">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          Saved <span class="n" id="saved-n" hidden>0</span>
+        </button>
+        <button class="ghost" id="theme-btn" aria-label="Switch light or dark">
+          <svg id="theme-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </button>
       </div>
     </div>
 
-    <!-- Date tabs -->
-    <div class="date-tabs" id="date-tabs">
-      <button class="date-tab" data-range="today">Today</button>
-      <button class="date-tab" data-range="tomorrow">Tomorrow</button>
-      <button class="date-tab active" data-range="weekend">This Weekend</button>
-      <button class="date-tab" data-range="week">This Week</button>
-      <button class="date-tab" data-range="month">This Month</button>
-      <button class="date-tab" data-range="custom">Custom…</button>
+    <h1>What's on, wherever you are.</h1>
+
+    <div class="searchbar">
+      <label class="field" for="location-input">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        <input id="location-input" type="text" placeholder="City, e.g. Amsterdam" autocomplete="off" spellcheck="false">
+      </label>
+      <select id="radius" aria-label="Search radius">
+        <option value="5">5 km</option>
+        <option value="10">10 km</option>
+        <option value="25" selected>25 km</option>
+        <option value="50">50 km</option>
+        <option value="100">100 km</option>
+      </select>
+      <button id="search-btn">Search</button>
     </div>
 
-    <!-- Custom date picker (hidden by default) -->
-    <div id="custom-date-row" hidden>
-      <input type="date" id="date-from">
-      <span>to</span>
-      <input type="date" id="date-to">
-    </div>
-
-    <!-- Category chips -->
-    <div class="category-row" id="category-row">
-      <button class="cat-chip" data-cat="all"><span class="cat-emoji">✨</span> All Events</button>
-      <button class="cat-chip" data-cat="music"><span class="cat-emoji">🎵</span> Music</button>
-      <button class="cat-chip" data-cat="nightlife"><span class="cat-emoji">🪩</span> Nightlife</button>
-      <button class="cat-chip" data-cat="food"><span class="cat-emoji">🍔</span> Food & Drink</button>
-      <button class="cat-chip" data-cat="arts"><span class="cat-emoji">🎨</span> Arts & Culture</button>
-      <button class="cat-chip" data-cat="comedy"><span class="cat-emoji">🎤</span> Comedy</button>
-      <button class="cat-chip" data-cat="festivals"><span class="cat-emoji">🎪</span> Festivals</button>
-      <button class="cat-chip" data-cat="sports"><span class="cat-emoji">🏋️</span> Sports</button>
-      <button class="cat-chip" data-cat="wellness"><span class="cat-emoji">🧘</span> Wellness</button>
-      <button class="cat-chip" data-cat="family"><span class="cat-emoji">👨‍👩‍👧</span> Family</button>
-      <button class="cat-chip" data-cat="learning"><span class="cat-emoji">💡</span> Learning</button>
-      <button class="cat-chip" data-cat="themed"><span class="cat-emoji">🌈</span> Themed</button>
+    <div class="filters">
+      <div class="chips" id="date-tabs" role="group" aria-label="When">
+        <button class="chip" data-range="today">Today</button>
+        <button class="chip" data-range="tomorrow">Tomorrow</button>
+        <button class="chip active" data-range="weekend">This weekend</button>
+        <button class="chip" data-range="week">This week</button>
+        <button class="chip" data-range="month">This month</button>
+        <button class="chip" data-range="custom">Custom dates</button>
+      </div>
+      <div id="custom-date-row" hidden>
+        <input type="date" id="date-from" aria-label="From">
+        <span>to</span>
+        <input type="date" id="date-to" aria-label="To">
+      </div>
+      <div class="chips" id="category-row" role="group" aria-label="Event types"></div>
     </div>
   </div>
+</header>
 
-  <!-- VIEW BAR -->
-  <div id="view-bar">
-    <div id="result-count"></div>
-    <div style="display:flex;gap:8px;align-items:center;">
-      <button id="share-all-btn" style="display:none;padding:6px 12px;border:1.5px solid var(--border);border-radius:7px;background:transparent;color:var(--fg2);font-size:0.8125rem;font-family:var(--font-body);cursor:pointer;display:none;align-items:center;gap:5px;" onclick="openShareBar()">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-        Share
-      </button>
-      <div class="view-toggle">
-        <button class="view-btn active" data-view="cards" onclick="setView('cards')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
-          Cards
+<div id="bar" class="gut">
+  <div class="wrap">
+    <div class="bar-in">
+      <h2 id="bar-title">Pick a city to start<span id="result-count"></span></h2>
+      <div class="bar-right">
+        <button class="ghost" id="share-all-btn" hidden>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+          Share
         </button>
-        <button class="view-btn" data-view="map" onclick="setView('map')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
-          Map
-        </button>
-        <button class="view-btn" data-view="split" onclick="setView('split')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
-          Split
-        </button>
+        <div class="seg" role="group" aria-label="View">
+          <button class="view-btn active" data-view="cards">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Cards</button>
+          <button class="view-btn" data-view="map">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/></svg>Map</button>
+          <button class="view-btn" data-view="split">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>Split</button>
+        </div>
       </div>
     </div>
-  </div>
-
-  <!-- MAIN -->
-  <div id="main">
-    <div id="content-area" class="view-cards">
-
-      <!-- CARDS PANEL -->
-      <div id="cards-panel">
-        <div id="empty-state">
-          <div class="empty-icon">🗓️</div>
-          <div class="empty-title">Discover what's on</div>
-          <div class="empty-sub">Pick a location, date range, and at least one event type — then search.</div>
-        </div>
-        <div id="loading-state">
-          <div class="spinner"></div>
-          <div class="loading-text" id="loading-text">Searching for events…</div>
-        </div>
-        <div id="events-container" class="events-grid" hidden></div>
-        <button id="load-more-btn" onclick="loadMore()">Load more results</button>
-      </div>
-
-      <!-- MAP PANEL -->
-      <div id="map-panel">
-        <div id="map-placeholder">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
-          <div>Map shows event locations</div>
-          <div style="font-size:0.8125rem;opacity:0.6;">Run a search to see results</div>
-        </div>
-        <div id="map-frame-wrap">
-          <div id="map-links-list"></div>
-          <a id="open-maps-link" class="open-maps-btn" href="#" target="_blank" rel="noopener">Open all in Google Maps →</a>
-        </div>
-      </div>
-
-    </div>
+    <div class="chips" id="result-tabs" role="tablist" aria-label="Filter results"></div>
   </div>
 </div>
 
+<main id="content" class="gut view-cards">
+  <div class="wrap">
+    <div id="layout">
+      <div id="cards-panel">
+        <div id="empty-state" class="state">
+          <h2>Find your next night out.</h2>
+          <p>Type a city, choose when and what you're into, and Eventura searches the web live for real events, with tickets.</p>
+          <div class="ideas" id="ideas">
+            <button data-city="Amsterdam" data-cat="nightlife">Amsterdam techno</button>
+            <button data-city="Rotterdam" data-cat="music">Rotterdam gigs</button>
+            <button data-city="Utrecht" data-cat="food">Utrecht food</button>
+            <button data-city="Berlin" data-cat="nightlife">Berlin clubs</button>
+          </div>
+        </div>
+        <div id="loading-state" hidden>
+          <div id="loading-text"><span class="pulse"></span><span id="loading-msg">Searching…</span></div>
+          <div class="events-grid" id="skeletons" style="margin-top:18px"></div>
+        </div>
+        <div id="events-container" hidden></div>
+        <button id="load-more-btn">Load more</button>
+      </div>
+      <div id="map-wrap">
+        <div id="map"></div>
+        <div id="map-note" hidden></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="gut"><div class="wrap">Event details come from live web search and can change. Always check the ticket link before you go.</div></footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 // ── STATE ──
 var PROXY_URL = '/.netlify/functions/proxy';
+var MODEL = 'claude-haiku-4-5';
 var allEvents = [];
-var visibleCount = 10;
+var viewEvents = [];
+var visibleCount = 12;
 var currentView = 'cards';
 var selectedRange = 'weekend';
 var selectedCategories = new Set();
-var pendingNotionEvent = null;
-var savedEventIds = new Set();
+var resultFilter = 'all';
+var showingSaved = false;
+var lastSearch = { location: '', label: '' };
+var saved = {};
+var map = null, markerLayer = null, cityCache = {};
 
-// Category config
 var CAT_CONFIG = {
-  music:    { label: 'Music & Concerts',     color: '#7C3AED', bg: 'rgba(124,58,237,0.1)',  emoji: '🎵' },
-  nightlife:{ label: 'Nightlife & Clubs',    color: '#4F46E5', bg: 'rgba(79,70,229,0.1)',   emoji: '🪩' },
-  food:     { label: 'Food & Drink',          color: '#D97706', bg: 'rgba(217,119,6,0.1)',   emoji: '🍔' },
-  arts:     { label: 'Arts & Culture',        color: '#DB2777', bg: 'rgba(219,39,119,0.1)',  emoji: '🎨' },
-  comedy:   { label: 'Comedy',                color: '#CA8A04', bg: 'rgba(202,138,4,0.1)',   emoji: '🎤' },
-  festivals:{ label: 'Festivals & Fairs',     color: '#16A34A', bg: 'rgba(22,163,74,0.1)',   emoji: '🎪' },
-  sports:   { label: 'Sports & Outdoor',      color: '#2563EB', bg: 'rgba(37,99,235,0.1)',   emoji: '🏋️' },
-  wellness: { label: 'Wellness & Lifestyle',  color: '#0D9488', bg: 'rgba(13,148,136,0.1)',  emoji: '🧘' },
-  family:   { label: 'Family & Community',    color: '#9A3412', bg: 'rgba(154,52,18,0.1)',   emoji: '👨‍👩‍👧' },
-  learning: { label: 'Learning & Networking', color: '#475569', bg: 'rgba(71,85,105,0.1)',   emoji: '💡' },
-  themed:   { label: 'Themed & Specialty',    color: '#7E22CE', bg: 'rgba(126,34,206,0.1)',  emoji: '🌈' },
+  music:    { label: 'Music & Concerts',     short: 'Music',     color: '#7c3aed', deep: '#1f0b45' },
+  nightlife:{ label: 'Nightlife & Clubs',    short: 'Nightlife', color: '#4f46e5', deep: '#120f3a' },
+  food:     { label: 'Food & Drink',         short: 'Food & drink', color: '#e07a12', deep: '#3a1b04' },
+  arts:     { label: 'Arts & Culture',       short: 'Arts',      color: '#e0357f', deep: '#3a0d22' },
+  comedy:   { label: 'Comedy',               short: 'Comedy',    color: '#d4a20a', deep: '#352502' },
+  festivals:{ label: 'Festivals & Fairs',    short: 'Festivals', color: '#1f9d55', deep: '#0b2a18' },
+  sports:   { label: 'Sports & Outdoor',     short: 'Sports',    color: '#2f6bf0', deep: '#0b1c45' },
+  wellness: { label: 'Wellness & Lifestyle', short: 'Wellness',  color: '#11a39a', deep: '#06302d' },
+  family:   { label: 'Family & Community',   short: 'Family',    color: '#c2410c', deep: '#361203' },
+  learning: { label: 'Learning & Networking',short: 'Learning',  color: '#64748b', deep: '#151b24' },
+  themed:   { label: 'Themed & Specialty',   short: 'Themed',    color: '#a21caf', deep: '#2e0733' }
 };
+var FALLBACK_CAT = { label: 'Other', short: 'Other', color: '#888888', deep: '#222222' };
+function catOf(k) { return CAT_CONFIG[k] || FALLBACK_CAT; }
 
 // ── INIT ──
 (function init() {
-  // Load saved proxy URL
+  // Theme (dark by default)
+  try { var t = localStorage.getItem('eventura_theme'); if (t === 'light') setTheme('light'); } catch (e) {}
+  document.getElementById('theme-btn').addEventListener('click', function () {
+    setTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  });
+
+  // Saved events
+  try { saved = JSON.parse(localStorage.getItem('eventura_saved') || '{}') || {}; } catch (e) { saved = {}; }
+  updateSavedCount();
+  document.getElementById('saved-btn').addEventListener('click', showSaved);
+
+  // Remember last search inputs
   try {
-    // Always use the Netlify function — ignore any saved Railway URL
-    PROXY_URL = '/.netlify/functions/proxy';
-    document.getElementById('config-modal').hidden = true;
-    var savedIds = localStorage.getItem('eventura_saved_ids');
-    if (savedIds) savedEventIds = new Set(JSON.parse(savedIds));
-  } catch(e) {}
+    var last = JSON.parse(localStorage.getItem('eventura_last') || 'null');
+    if (last) {
+      document.getElementById('location-input').value = last.location || '';
+      if (last.radius) document.getElementById('radius').value = last.radius;
+    }
+  } catch (e) {}
 
-  // Proxy config handlers
-  var proxyInput = document.getElementById('proxy-url-input');
-  if (PROXY_URL) proxyInput.value = PROXY_URL;
-
-  document.getElementById('save-proxy-btn').addEventListener('click', function() {
-    var url = proxyInput.value.trim().replace(/\/$/, '');
-    if (!url) { showToast('Please enter a backend URL'); return; }
-    PROXY_URL = url;
-    try { localStorage.setItem('eventura_proxy', url); } catch(e) {}
-    document.getElementById('config-modal').hidden = true;
-    showToast('Backend connected ✓');
+  // Category chips
+  var catRow = document.getElementById('category-row');
+  catRow.innerHTML = '<button class="chip active" data-cat="all">All events</button>' +
+    Object.keys(CAT_CONFIG).map(function (k) {
+      var c = CAT_CONFIG[k];
+      return '<button class="chip" data-cat="' + k + '"><span class="dot" style="background:' + c.color + '"></span>' + c.short + '</button>';
+    }).join('');
+  catRow.addEventListener('click', function (e) {
+    var chip = e.target.closest('.chip');
+    if (!chip) return;
+    var cat = chip.dataset.cat;
+    var allChip = catRow.querySelector('[data-cat="all"]');
+    if (cat === 'all') {
+      selectedCategories.clear();
+      catRow.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('active'); });
+      allChip.classList.add('active');
+      return;
+    }
+    allChip.classList.remove('active');
+    if (selectedCategories.has(cat)) { selectedCategories.delete(cat); chip.classList.remove('active'); }
+    else { selectedCategories.add(cat); chip.classList.add('active'); }
+    if (!selectedCategories.size) allChip.classList.add('active');
   });
 
   // Date tabs
-  document.getElementById('date-tabs').addEventListener('click', function(e) {
-    var btn = e.target.closest('.date-tab');
+  document.getElementById('date-tabs').addEventListener('click', function (e) {
+    var btn = e.target.closest('.chip');
     if (!btn) return;
-    document.querySelectorAll('.date-tab').forEach(function(b) { b.classList.remove('active'); });
+    document.querySelectorAll('#date-tabs .chip').forEach(function (b) { b.classList.remove('active'); });
     btn.classList.add('active');
     selectedRange = btn.dataset.range;
-    var customRow = document.getElementById('custom-date-row');
-    customRow.hidden = selectedRange !== 'custom';
+    document.getElementById('custom-date-row').hidden = selectedRange !== 'custom';
   });
 
-  // Category chips
-  document.getElementById('category-row').addEventListener('click', function(e) {
-    var chip = e.target.closest('.cat-chip');
-    if (!chip) return;
-    var cat = chip.dataset.cat;
-    if (cat === 'all') {
-      selectedCategories.clear();
-      document.querySelectorAll('.cat-chip').forEach(function(c) { c.classList.remove('active'); });
-      chip.classList.add('active');
-    } else {
-      document.querySelector('.cat-chip[data-cat="all"]').classList.remove('active');
-      if (selectedCategories.has(cat)) {
-        selectedCategories.delete(cat);
-        chip.classList.remove('active');
-      } else {
-        selectedCategories.add(cat);
-        chip.classList.add('active');
-      }
-    }
+  // Quick ideas
+  document.getElementById('ideas').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (!b) return;
+    document.getElementById('location-input').value = b.dataset.city;
+    var chip = catRow.querySelector('[data-cat="' + b.dataset.cat + '"]');
+    selectedCategories.clear();
+    catRow.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('active'); });
+    selectedCategories.add(b.dataset.cat);
+    chip.classList.add('active');
+    runSearch();
   });
 
-  // Search button
+  // Search
   document.getElementById('search-btn').addEventListener('click', runSearch);
-  document.getElementById('location-input').addEventListener('keydown', function(e) {
-    if (e.key === 'Enter') runSearch();
+  document.getElementById('location-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') runSearch(); });
+
+  // Views
+  document.querySelectorAll('.view-btn').forEach(function (b) {
+    b.addEventListener('click', function () { setView(b.dataset.view); });
   });
 
-  // Notion modal close
-  document.getElementById('notion-cancel-btn').addEventListener('click', function() {
-    document.getElementById('notion-modal').classList.remove('open');
+  // Result category tabs
+  document.getElementById('result-tabs').addEventListener('click', function (e) {
+    var b = e.target.closest('.chip');
+    if (!b) return;
+    resultFilter = b.dataset.f;
+    visibleCount = 12;
+    renderResults();
   });
-  document.getElementById('notion-save-btn').addEventListener('click', saveToNotion);
 
-  // Share bar close
-  document.getElementById('share-bar-close').addEventListener('click', function() {
+  document.getElementById('load-more-btn').addEventListener('click', function () { visibleCount += 12; renderResults(); });
+
+  // Card actions (delegated)
+  document.getElementById('events-container').addEventListener('click', onCardClick);
+
+  // Share
+  document.getElementById('share-all-btn').addEventListener('click', openShareBar);
+  document.getElementById('share-bar-close').addEventListener('click', function () {
     document.getElementById('share-results-bar').classList.remove('visible');
   });
 })();
 
-// ── DATE HELPERS ──
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#f2f0eb' : '#0c0c0d';
+  document.getElementById('theme-ico').innerHTML = t === 'light'
+    ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'
+    : '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>';
+  try { localStorage.setItem('eventura_theme', t); } catch (e) {}
+  if (map) setTiles();
+}
+
+// ── DATE HELPERS (local dates, not UTC) ──
+function ymd(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
 function getDateRange() {
   var now = new Date();
-  var fmt = function(d) { return d.toISOString().split('T')[0]; };
-
-  if (selectedRange === 'today') {
-    return { from: fmt(now), to: fmt(now), label: 'Today' };
-  }
-  if (selectedRange === 'tomorrow') {
-    var tm = new Date(now); tm.setDate(tm.getDate() + 1);
-    return { from: fmt(tm), to: fmt(tm), label: 'Tomorrow' };
-  }
+  var add = function (n) { var d = new Date(now); d.setDate(d.getDate() + n); return d; };
+  if (selectedRange === 'today') return { from: ymd(now), to: ymd(now), label: 'today' };
+  if (selectedRange === 'tomorrow') return { from: ymd(add(1)), to: ymd(add(1)), label: 'tomorrow' };
   if (selectedRange === 'weekend') {
-    var day = now.getDay();
-    var sat = new Date(now); sat.setDate(now.getDate() + ((6 - day + 7) % 7 || 7));
-    var sun = new Date(sat); sun.setDate(sat.getDate() + 1);
-    return { from: fmt(sat), to: fmt(sun), label: 'This Weekend' };
+    var day = now.getDay(); // 0 Sun .. 6 Sat
+    if (day === 0) return { from: ymd(now), to: ymd(now), label: 'this weekend' };
+    if (day === 6) return { from: ymd(now), to: ymd(add(1)), label: 'this weekend' };
+    // Friday evening counts as the weekend too
+    var toSat = 6 - day;
+    return { from: ymd(add(day === 5 ? 0 : toSat - 1)), to: ymd(add(toSat + 1)), label: 'this weekend' };
   }
-  if (selectedRange === 'week') {
-    var end = new Date(now); end.setDate(now.getDate() + 7);
-    return { from: fmt(now), to: fmt(end), label: 'This Week' };
-  }
-  if (selectedRange === 'month') {
-    var end2 = new Date(now); end2.setDate(now.getDate() + 30);
-    return { from: fmt(now), to: fmt(end2), label: 'This Month' };
-  }
+  if (selectedRange === 'week') return { from: ymd(now), to: ymd(add(7)), label: 'this week' };
+  if (selectedRange === 'month') return { from: ymd(now), to: ymd(add(30)), label: 'this month' };
   if (selectedRange === 'custom') {
     var f = document.getElementById('date-from').value;
     var t = document.getElementById('date-to').value;
     if (!f || !t) return null;
+    if (t < f) { var x = f; f = t; t = x; }
     return { from: f, to: t, label: f + ' to ' + t };
   }
   return null;
 }
 
+var MONTHS = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+// Parse strings like "Sat 21 Nov 2026", "21 November", "2026-11-21"
+function parseEventDate(s) {
+  if (!s) return null;
+  var m = String(s).match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return { y: +m[1], mo: +m[2] - 1, d: +m[3] };
+  m = String(s).match(/(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,})\.?(?:\s+(\d{4}))?/);
+  var mi;
+  if (m) {
+    mi = MONTHS.indexOf(m[2].slice(0, 3).toLowerCase());
+    if (mi >= 0) return { y: m[3] ? +m[3] : guessYear(mi), mo: mi, d: +m[1] };
+  }
+  m = String(s).match(/([A-Za-z]{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?/);
+  if (m) {
+    mi = MONTHS.indexOf(m[1].slice(0, 3).toLowerCase());
+    if (mi >= 0) return { y: m[3] ? +m[3] : guessYear(mi), mo: mi, d: +m[2] };
+  }
+  return null;
+}
+function guessYear(mi) { var n = new Date(); return mi < n.getMonth() - 1 ? n.getFullYear() + 1 : n.getFullYear(); }
+function parseTime(s) {
+  var str = String(s || '');
+  var h, mi = 0, ap = '';
+  var m = str.match(/(\d{1,2})[:.h](\d{2})\s*(am|pm)?/i);
+  if (m) { h = +m[1]; mi = +m[2]; ap = (m[3] || '').toLowerCase(); }
+  else {
+    m = str.match(/(\d{1,2})\s*(am|pm)/i);
+    if (!m) return null;
+    h = +m[1]; ap = m[2].toLowerCase();
+  }
+  if (h > 23 || mi > 59) return null;
+  if (ap === 'pm' && h < 12) h += 12;
+  if (ap === 'am' && h === 12) h = 0;
+  return { h: h, m: mi };
+}
+
 // ── SEARCH ──
 async function runSearch() {
   var location = document.getElementById('location-input').value.trim();
-  if (!location) { showToast('Enter a location to search'); return; }
-
-  var hasCategory = selectedCategories.size > 0 || document.querySelector('.cat-chip[data-cat="all"].active');
-  if (!hasCategory) { showToast('Select at least one event type'); return; }
-
+  if (!location) { showToast('Type a city to search'); document.getElementById('location-input').focus(); return; }
   var dateRange = getDateRange();
-  if (!dateRange) { showToast('Set a custom date range first'); return; }
+  if (!dateRange) { showToast('Pick both custom dates first'); return; }
+  var radius = document.getElementById('radius').value;
+  try { localStorage.setItem('eventura_last', JSON.stringify({ location: location, radius: radius })); } catch (e) {}
 
-  if (!PROXY_URL) {
-    document.getElementById('config-modal').hidden = false;
-    return;
-  }
+  var cats = selectedCategories.size === 0
+    ? Object.keys(CAT_CONFIG).map(function (k) { return CAT_CONFIG[k].label; })
+    : Array.from(selectedCategories).map(function (k) { return catOf(k).label; });
 
-  // Build category list for prompt
-  var cats = selectedCategories.size === 0 ? Object.values(CAT_CONFIG).map(function(c) { return c.label; }) :
-    Array.from(selectedCategories).map(function(k) { return CAT_CONFIG[k] ? CAT_CONFIG[k].label : k; });
+  showingSaved = false;
+  lastSearch = { location: location, label: dateRange.label };
+  showLoading('Searching the web for events in ' + location + '…');
 
-  showLoading('Searching for events in ' + location + '…');
+  var systemPrompt = 'You are an event discovery agent. Search for real upcoming events and return a JSON array. Be fast — do 1-2 searches maximum.\n\n' +
+    'Each event: {"id":"unique","name":"Event name","category":"music|nightlife|food|arts|comedy|festivals|sports|wellness|family|learning|themed","date":"e.g. Sat 21 Nov 2026","time":"e.g. 20:00 or TBC","venue":"Venue name","city":"City","address":"Address or null","description":"One sentence.","price":"e.g. €15 or Free","ticketUrl":"URL","lat":number or null,"lng":number or null}\n\n' +
+    'lat/lng: the venue\'s approximate coordinates if you know them, otherwise null.\n' +
+    'Return ONLY a valid JSON array of 6-10 events. No markdown, no commentary, no extra text.\n' +
+    'Use category "nightlife" for nightclub nights, DJ sets, raves, club parties and late-night bar events (check Resident Advisor, Dice.fm and club websites); use "music" for concerts and live gigs.';
 
-  var systemPrompt = `You are an event discovery agent. Search for real upcoming events and return a JSON array. Be fast — do 1-2 searches maximum.
+  var userMsg = 'Find 6-10 upcoming events within ' + radius + ' km of ' + location + ' from ' + dateRange.from + ' to ' + dateRange.to +
+    '. Categories: ' + cats.join(', ') + '. Return JSON array only.';
 
-Each event: {"id":"unique","name":"Event name","category":"music|nightlife|food|arts|comedy|festivals|sports|wellness|family|learning|themed","date":"e.g. Sat 21 Nov 2026","time":"e.g. 20:00 or TBC","venue":"Venue name","city":"City","address":"Address or null","description":"One sentence.","price":"e.g. €15 or Free","ticketUrl":"URL","lat":null,"lng":null}
-
-Return ONLY a valid JSON array of 6-10 events. No markdown, no commentary, no extra text.
-Use category "nightlife" for nightclub nights, DJ sets, raves, club parties and late-night bar events (check Resident Advisor, Dice.fm and club websites); use "music" for concerts and live gigs.`;
-
-  var userMsg = `Find 6-10 upcoming events in ${location} from ${dateRange.from} to ${dateRange.to}. Categories: ${cats.join(', ')}. Return JSON array only.`;
+  var body = function (messages) {
+    return JSON.stringify({
+      model: MODEL,
+      max_tokens: 5000,
+      system: systemPrompt,
+      tools: [{ type: 'web_search_20250305', name: 'web_search' }],
+      messages: messages
+    });
+  };
 
   try {
-    var response = await fetch(PROXY_URL, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: 'claude-haiku-4-5',
-        max_tokens: 5000,
-        system: systemPrompt,
-        tools: [{ type: 'web_search_20250305', name: 'web_search' }],
-        messages: [{ role: 'user', content: userMsg }]
-      })
-    });
-
-    var data = await response.json();
-    if (!response.ok) throw new Error(data.error && data.error.message || 'API error ' + response.status);
-
-    // Handle tool use loop
     var msgs = [{ role: 'user', content: userMsg }];
-    var finalData = data;
+    var response = await fetch(PROXY_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body(msgs) });
+    var finalData = await response.json();
+    if (!response.ok) throw new Error((finalData.error && (finalData.error.message || finalData.error)) || 'API error ' + response.status);
 
-    while (finalData.stop_reason === 'tool_use') {
-      var toolUses = finalData.content.filter(function(b) { return b.type === 'tool_use'; });
-      var toolResults = toolUses.map(function(b) {
+    // Client-side tool loop (kept from the working version)
+    var guard = 0;
+    while (finalData.stop_reason === 'tool_use' && guard++ < 4) {
+      var toolResults = finalData.content.filter(function (b) { return b.type === 'tool_use'; }).map(function (b) {
         var c = b.content;
         if (!Array.isArray(c)) c = typeof c === 'string' ? c : 'Search complete.';
         return { type: 'tool_result', tool_use_id: b.id, content: c };
       });
-
       msgs.push({ role: 'assistant', content: finalData.content });
       msgs.push({ role: 'user', content: toolResults });
-
-      document.getElementById('loading-text').textContent = 'Processing search results…';
-
-      var r2 = await fetch(PROXY_URL, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          model: 'claude-haiku-4-5',
-          max_tokens: 5000,
-          system: systemPrompt,
-          tools: [{ type: 'web_search_20250305', name: 'web_search' }],
-          messages: msgs
-        })
-      });
+      setLoadingMsg('Reading what it found…');
+      var r2 = await fetch(PROXY_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: body(msgs) });
       finalData = await r2.json();
-      if (!r2.ok) throw new Error(finalData.error && finalData.error.message || 'API error');
+      if (!r2.ok) throw new Error((finalData.error && (finalData.error.message || finalData.error)) || 'API error ' + r2.status);
     }
 
-    // Extract text
     // Join every text block: with web search, the first block is often a short intro before the JSON
-    var rawText = (finalData.content || []).filter(function(b) { return b.type === 'text'; }).map(function(b) { return b.text; }).join('\n');
-
-    // Parse JSON from response
+    var rawText = (finalData.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('\n');
     var jsonMatch = rawText.match(/\[\s*\{[\s\S]*\}\s*\]/);
     if (!jsonMatch) throw new Error('No event data in response');
-
     var events = JSON.parse(jsonMatch[0]);
     if (!Array.isArray(events)) throw new Error('Invalid event data');
 
-    allEvents = events;
-    visibleCount = 10;
-    renderResults(location, dateRange.label);
-
-  } catch(err) {
+    allEvents = events.map(function (ev, i) {
+      ev.id = String(ev.id || ('ev' + i)) + '_' + i;
+      if (!CAT_CONFIG[ev.category]) ev.category = 'themed';
+      return ev;
+    });
+    resultFilter = 'all';
+    visibleCount = 12;
+    renderResults();
+  } catch (err) {
     hideLoading();
-    showEmpty('Search failed: ' + err.message + '. Check your backend URL and API key.');
+    showMessage('That search didn\'t work.', 'Error: ' + err.message + '. Try again in a moment, or widen the dates.');
   }
 }
 
 // ── RENDER ──
-function renderResults(location, dateLabel) {
-  hideLoading();
+function currentList() { return showingSaved ? Object.keys(saved).map(function (k) { return saved[k]; }) : allEvents; }
 
-  if (!allEvents.length) {
-    showEmpty('No events found in ' + location + ' for ' + dateLabel + '. Try a wider date range or different categories.');
+function renderResults() {
+  hideLoading();
+  var list = currentList();
+  var titleEl = document.getElementById('bar-title');
+  var countEl = document.getElementById('result-count');
+  var container = document.getElementById('events-container');
+
+  if (!list.length) {
+    container.hidden = true;
+    document.getElementById('result-tabs').innerHTML = '';
+    document.getElementById('share-all-btn').hidden = true;
+    if (showingSaved) showMessage('Nothing saved yet.', 'Tap the bookmark on any event to keep it here.');
+    else showMessage('No events found.', 'Nothing came back for ' + lastSearch.location + ' ' + lastSearch.label + '. Try a wider radius, more dates or more categories.');
+    updateMap([]);
     return;
   }
+  document.getElementById('empty-state').hidden = true;
 
-  // Group by category
-  var grouped = {};
-  allEvents.forEach(function(ev) {
-    var k = ev.category || 'themed';
-    if (!grouped[k]) grouped[k] = [];
-    grouped[k].push(ev);
-  });
+  // Result tabs by category
+  var counts = {};
+  list.forEach(function (ev) { counts[ev.category] = (counts[ev.category] || 0) + 1; });
+  if (resultFilter !== 'all' && !counts[resultFilter]) resultFilter = 'all';
+  document.getElementById('result-tabs').innerHTML = Object.keys(counts).length < 2 ? '' :
+    '<button class="chip' + (resultFilter === 'all' ? ' active' : '') + '" data-f="all">All ' + list.length + '</button>' +
+    Object.keys(counts).map(function (k) {
+      var c = catOf(k);
+      return '<button class="chip' + (resultFilter === k ? ' active' : '') + '" data-f="' + k + '"><span class="dot" style="background:' + c.color + '"></span>' + c.short + ' ' + counts[k] + '</button>';
+    }).join('');
 
-  var container = document.getElementById('events-container');
-  container.innerHTML = '';
+  viewEvents = resultFilter === 'all' ? list : list.filter(function (ev) { return ev.category === resultFilter; });
+
+  titleEl.firstChild.textContent = showingSaved ? 'Saved events' : cap(lastSearch.location) + ', ' + lastSearch.label;
+  var shown = Math.min(visibleCount, viewEvents.length);
+  countEl.textContent = shown < viewEvents.length ? shown + ' of ' + viewEvents.length : viewEvents.length + (viewEvents.length === 1 ? ' event' : ' events');
+
+  // One grid, soonest first; the tabs above filter by category
+  var slice = viewEvents.slice().sort(byDate).slice(0, visibleCount);
+  var html = '<div class="events-grid">' + slice.map(function (ev, i) { return buildCard(ev, i); }).join('') + '</div>';
+  container.innerHTML = html;
   container.hidden = false;
 
-  document.getElementById('empty-state').style.display = 'none';
+  var more = document.getElementById('load-more-btn');
+  more.style.display = viewEvents.length > visibleCount ? 'block' : 'none';
+  more.textContent = 'Load ' + Math.min(12, viewEvents.length - visibleCount) + ' more';
 
-  var total = allEvents.length;
-  var shown = 0;
-
-  Object.keys(grouped).forEach(function(cat) {
-    var evs = grouped[cat];
-    var cfg = CAT_CONFIG[cat] || { label: cat, color: '#888', bg: 'rgba(136,136,136,0.1)', emoji: '📅' };
-
-    var section = document.createElement('div');
-    section.className = 'category-section';
-
-    var header = document.createElement('div');
-    header.className = 'category-header';
-    header.innerHTML = '<span style="font-size:1.25rem">' + cfg.emoji + '</span>' +
-      '<span class="category-header-title">' + cfg.label + '</span>' +
-      '<span class="category-header-count">' + evs.length + ' events</span>';
-    section.appendChild(header);
-
-    evs.forEach(function(ev, i) {
-      if (shown >= visibleCount) return;
-      section.appendChild(buildCard(ev, cfg));
-      shown++;
-    });
-
-    if (shown > 0 || evs.length) container.appendChild(section);
-  });
-
-  // Update count
-  var countEl = document.getElementById('result-count');
-  countEl.textContent = shown + ' of ' + total + ' events';
-
-  // Load more
-  var loadMoreBtn = document.getElementById('load-more-btn');
-  if (shown < total) {
-    loadMoreBtn.style.display = 'block';
-    loadMoreBtn.textContent = 'Load ' + Math.min(10, total - shown) + ' more results';
-  } else {
-    loadMoreBtn.style.display = 'none';
-  }
-
-  // Share all button
-  var shareAllBtn = document.getElementById('share-all-btn');
-  shareAllBtn.style.display = 'flex';
-
-  // Update map
-  updateMap();
+  document.getElementById('share-all-btn').hidden = false;
+  updateMap(slice);
 }
 
-function buildCard(ev, cfg) {
-  var isSaved = savedEventIds.has(ev.id);
-  var card = document.createElement('div');
-  card.className = 'event-card';
-  card.dataset.id = ev.id;
-  if (ev.ticketUrl) {
-    card.style.cursor = 'pointer';
-    card.addEventListener('click', function(e) {
-      if (e.target.closest('a') || e.target.closest('button')) return;
-      window.open(ev.ticketUrl, '_blank', 'noopener');
-    });
+function sortKey(ev) {
+  var d = parseEventDate(ev.date), t = parseTime(ev.time);
+  if (!d) return 9e15;
+  return new Date(d.y, d.mo, d.d, t ? t.h : 12, t ? t.m : 0).getTime();
+}
+function byDate(a, b) { return sortKey(a) - sortKey(b); }
+
+function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+
+function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
+
+function ticketUrl(ev) {
+  return safeUrl(ev.ticketUrl) || ('https://www.google.com/search?q=' + encodeURIComponent(ev.name + (ev.city ? ' ' + ev.city : '') + ' tickets'));
+}
+
+function buildCard(ev, i) {
+  var c = catOf(ev.category);
+  var pd = parseEventDate(ev.date);
+  var wk = '';
+  if (pd) {
+    var dt = new Date(pd.y, pd.mo, pd.d);
+    wk = dt.toLocaleDateString('en-GB', { weekday: 'short' });
   }
+  var timeTxt = ev.time && !/tbc|tba/i.test(ev.time) ? ev.time : '';
+  var dateBlock = pd
+    ? '<div class="bigdate"><small>' + escHtml([wk, timeTxt].filter(Boolean).join(' · ')) + '</small>' + pd.d + ' ' + cap(MONTHS[pd.mo]) + '</div>'
+    : '<div class="bigdate raw"><small>' + escHtml(timeTxt || 'Time TBC') + '</small>' + escHtml(ev.date || 'Date TBC') + '</div>';
+  var isSaved = !!saved[ev.id];
+  var price = ev.price || 'Price TBC';
+  var free = /^free/i.test(price);
+  var hasLink = !!safeUrl(ev.ticketUrl);
+  var place = [ev.venue, ev.city].filter(Boolean).join(', ');
 
-  var priceClass = (ev.price || '').toLowerCase() === 'free' ? 'card-price free' : 'card-price';
-
-  card.innerHTML =
-    '<div class="card-color-bar" style="background:' + cfg.color + '"></div>' +
+  return '<article class="event-card' + (hasLink ? ' link' : '') + '" data-id="' + escHtml(ev.id) + '" style="--i:' + (i % 12) + '">' +
+    '<div class="art" style="background:linear-gradient(155deg,' + c.color + ' 0%,' + c.deep + ' 100%)">' + dateBlock +
+      '<div class="card-actions">' +
+        '<button class="icon-btn save-btn' + (isSaved ? ' saved' : '') + '" data-act="save" aria-pressed="' + isSaved + '" title="' + (isSaved ? 'Remove from saved' : 'Save') + '">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="' + (isSaved ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></button>' +
+        '<button class="icon-btn" data-act="cal" title="Add to Google Calendar">' +
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></button>' +
+      '</div>' +
+    '</div>' +
     '<div class="card-body">' +
-      '<div class="card-top">' +
-        '<div class="card-title">' + escHtml(ev.name) + '</div>' +
-        '<div class="card-actions">' +
-          '<button class="icon-btn notion-btn' + (isSaved ? ' saved' : '') + '" title="Save to Notion" onclick="openNotionSave(' + JSON.stringify(JSON.stringify(ev)).replace(/</g,'\\u003c') + ')">' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>' +
-          '</button>' +
-          '<button class="icon-btn cal-btn" title="Add to Google Calendar" onclick="addToCalendar(' + JSON.stringify(JSON.stringify(ev)).replace(/</g,'\\u003c') + ')">' +
-            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>' +
-          '</button>' +
-        '</div>' +
-      '</div>' +
-      '<div class="card-type-badge" style="background:' + cfg.bg + ';color:' + cfg.color + '">' +
-        cfg.emoji + ' ' + cfg.label +
-      '</div>' +
-      '<div class="card-meta">' +
-        '<div class="meta-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg>' + escHtml(ev.date || 'TBC') + (ev.time ? ' · ' + escHtml(ev.time) : '') + '</div>' +
-        '<div class="meta-item"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>' + escHtml(ev.venue || '') + (ev.city ? ', ' + escHtml(ev.city) : '') + '</div>' +
-      '</div>' +
-      '<div class="card-footer">' +
-        '<div class="' + priceClass + '">' + escHtml(ev.price || 'TBC') + '</div>' +
-        (function(){ var url = ev.ticketUrl || ('https://www.google.com/search?q=' + encodeURIComponent(ev.name + (ev.city ? ' ' + ev.city : '') + ' tickets')); var label = ev.ticketUrl ? 'Tickets →' : 'Find Tickets →'; return '<a class="ticket-btn" href="' + escHtml(url) + '" target="_blank" rel="noopener">' + label + '</a>'; })() +
-      '</div>' +
-      '<div class="share-row">' +
-        '<a class="share-btn" href="' + buildWhatsAppLink(ev) + '" target="_blank" rel="noopener">' +
-          '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.149-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>' +
-          'WhatsApp' +
-        '</a>' +
-        '<a class="share-btn" href="' + buildEmailLink(ev) + '">' +
-          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>' +
-          'Email' +
-        '</a>' +
-      '</div>' +
-    '</div>';
-
-  return card;
+      '<div class="card-cat"><i style="background:' + c.color + '"></i>' + c.short + '</div>' +
+      '<h4 class="card-title">' + escHtml(ev.name) + '</h4>' +
+      (place ? '<div class="card-venue">' + escHtml(place) + '</div>' : '') +
+      (ev.description ? '<p class="card-desc">' + escHtml(ev.description) + '</p>' : '') +
+      '<div class="card-foot"><span class="card-price' + (free ? ' free' : '') + '">' + escHtml(price) + '</span>' +
+        '<a class="ticket-btn" href="' + escHtml(ticketUrl(ev)) + '" target="_blank" rel="noopener">' + (hasLink ? 'Tickets' : 'Find tickets') + ' →</a></div>' +
+    '</div>' +
+    '<div class="share-row">' +
+      '<a class="share-btn" href="' + buildWhatsAppLink(ev) + '" target="_blank" rel="noopener">' +
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.149-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>WhatsApp</a>' +
+      '<a class="share-btn" href="' + buildEmailLink(ev) + '">' +
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>Email</a>' +
+      (ev.venue ? '<a class="share-btn" href="' + mapsUrl(ev) + '" target="_blank" rel="noopener">' +
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>Directions</a>' : '') +
+    '</div>' +
+  '</article>';
 }
 
-function loadMore() {
-  visibleCount += 10;
-  renderResults(document.getElementById('location-input').value, '');
+function findEvent(id) {
+  var list = currentList();
+  for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+  return saved[id] || null;
+}
+
+function onCardClick(e) {
+  var card = e.target.closest('.event-card');
+  if (!card) return;
+  var ev = findEvent(card.dataset.id);
+  if (!ev) return;
+  var act = e.target.closest('[data-act]');
+  if (act) {
+    e.preventDefault();
+    if (act.dataset.act === 'save') toggleSave(ev, act);
+    if (act.dataset.act === 'cal') addToCalendar(ev);
+    return;
+  }
+  if (e.target.closest('a')) return;
+  if (safeUrl(ev.ticketUrl)) window.open(ev.ticketUrl, '_blank', 'noopener');
+}
+
+// ── SAVED (local to this browser) ──
+function toggleSave(ev, btn) {
+  if (saved[ev.id]) { delete saved[ev.id]; showToast('Removed from saved'); }
+  else { saved[ev.id] = ev; showToast('Saved'); }
+  try { localStorage.setItem('eventura_saved', JSON.stringify(saved)); } catch (e) {}
+  updateSavedCount();
+  if (showingSaved) { renderResults(); return; }
+  var on = !!saved[ev.id];
+  btn.classList.toggle('saved', on);
+  btn.setAttribute('aria-pressed', on);
+  btn.querySelector('svg').setAttribute('fill', on ? 'currentColor' : 'none');
+}
+function updateSavedCount() {
+  var n = Object.keys(saved).length;
+  var el = document.getElementById('saved-n');
+  el.textContent = n;
+  el.hidden = n === 0;
+}
+function showSaved() {
+  showingSaved = true;
+  resultFilter = 'all';
+  visibleCount = 12;
+  renderResults();
+  document.getElementById('bar').scrollIntoView({ behavior: 'smooth' });
 }
 
 // ── VIEW SWITCHING ──
 function setView(v) {
   currentView = v;
-  var area = document.getElementById('content-area');
-  area.className = 'view-' + v;
-  document.querySelectorAll('.view-btn').forEach(function(b) {
-    b.classList.toggle('active', b.dataset.view === v);
-  });
-}
-
-// ── MAP ──
-function updateMap() {
-  var placeholder = document.getElementById('map-placeholder');
-  var frameWrap = document.getElementById('map-frame-wrap');
-
-  if (!allEvents.length) {
-    placeholder.style.display = 'flex';
-    frameWrap.style.display = 'none';
-    return;
+  document.getElementById('content').className = 'gut view-' + v;
+  document.querySelectorAll('.view-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.view === v); });
+  if (v !== 'cards') {
+    ensureMap();
+    setTimeout(function () { if (map) { map.invalidateSize(); fitMarkers(); } }, 60);
   }
-
-  placeholder.style.display = 'none';
-  frameWrap.style.display = 'flex';
-
-  var list = document.getElementById('map-links-list');
-  list.innerHTML = '';
-
-  var mapsQuery = allEvents.slice(0, visibleCount).map(function(ev) {
-    return ev.venue + (ev.address ? ', ' + ev.address : '') + (ev.city ? ', ' + ev.city : '');
-  }).join('|');
-
-  allEvents.slice(0, visibleCount).forEach(function(ev) {
-    var cat = CAT_CONFIG[ev.category] || { color: '#888', emoji: '📅' };
-    var query = encodeURIComponent((ev.venue || ev.name) + (ev.city ? ', ' + ev.city : ''));
-    var row = document.createElement('a');
-    row.className = 'map-event-row';
-    row.href = 'https://www.google.com/maps/search/?api=1&query=' + query;
-    row.target = '_blank';
-    row.rel = 'noopener';
-    row.innerHTML =
-      '<div class="map-dot" style="background:' + cat.color + '"></div>' +
-      '<div class="map-event-info">' +
-        '<div class="map-event-name">' + escHtml(ev.name) + '</div>' +
-        '<div class="map-event-venue">' + escHtml(ev.venue || '') + (ev.city ? ' · ' + escHtml(ev.city) : '') + '</div>' +
-      '</div>' +
-      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--fg3);flex-shrink:0"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>';
-    list.appendChild(row);
-  });
-
-  // Open all link — searches first venue as anchor
-  var firstQuery = allEvents[0] ? encodeURIComponent((allEvents[0].venue || allEvents[0].name) + (allEvents[0].city ? ', ' + allEvents[0].city : '')) : '';
-  document.getElementById('open-maps-link').href = 'https://www.google.com/maps/search/?api=1&query=' + firstQuery;
 }
 
-// ── NOTION SAVE ──
-function openNotionSave(evJson) {
-  var ev = JSON.parse(evJson);
-  pendingNotionEvent = ev;
-  var preview = document.getElementById('notion-preview');
-  preview.innerHTML =
-    '<strong>' + escHtml(ev.name) + '</strong><br>' +
-    (ev.date ? '📅 ' + escHtml(ev.date) + (ev.time ? ' · ' + escHtml(ev.time) : '') + '<br>' : '') +
-    (ev.venue ? '📍 ' + escHtml(ev.venue) + (ev.city ? ', ' + escHtml(ev.city) : '') + '<br>' : '') +
-    (ev.price ? '🎟 ' + escHtml(ev.price) : '');
-  document.getElementById('notion-notes').value = '';
-  document.getElementById('notion-modal').classList.add('open');
+// ── MAP (Leaflet + OpenStreetMap / CARTO tiles, no API key) ──
+var tileLayer = null, mapPoints = [];
+function setTiles() {
+  if (tileLayer) map.removeLayer(tileLayer);
+  var style = document.documentElement.dataset.theme === 'light' ? 'light_all' : 'dark_all';
+  tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/' + style + '/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19, subdomains: 'abcd',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+  }).addTo(map);
 }
-
-async function saveToNotion() {
-  if (!pendingNotionEvent) return;
-  var ev = pendingNotionEvent;
-  var notes = document.getElementById('notion-notes').value.trim();
-  var btn = document.getElementById('notion-save-btn');
-  btn.disabled = true;
-  btn.textContent = 'Saving…';
-
-  try {
-    // Save via Claude's Notion connector through a special proxy endpoint
-    // We'll construct a minimal page creation request
-    var payload = {
-      notionAction: 'saveEvent',
-      event: {
-        name: ev.name,
-        date: ev.date || '',
-        time: ev.time || '',
-        venue: ev.venue || '',
-        city: ev.city || '',
-        category: ev.category || '',
-        price: ev.price || '',
-        ticketUrl: ev.ticketUrl || '',
-        notes: notes
-      }
-    };
-
-    var r = await fetch(PROXY_URL + '/api/notion-save', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload)
+function ensureMap() {
+  if (map || typeof L === 'undefined') return;
+  map = L.map('map', { zoomControl: true, scrollWheelZoom: true }).setView([52.37, 4.9], 12);
+  setTiles();
+  markerLayer = L.layerGroup().addTo(map);
+  drawMarkers();
+}
+function updateMap(events) {
+  mapPoints = events || [];
+  if (map) drawMarkers();
+}
+async function drawMarkers() {
+  if (!map) return;
+  markerLayer.clearLayers();
+  var note = document.getElementById('map-note');
+  var withPos = mapPoints.filter(function (ev) { return isFinite(parseFloat(ev.lat)) && isFinite(parseFloat(ev.lng)); });
+  withPos.forEach(function (ev) {
+    var c = catOf(ev.category);
+    var m = L.circleMarker([parseFloat(ev.lat), parseFloat(ev.lng)], {
+      radius: 9, color: '#ffffff', weight: 2, fillColor: c.color, fillOpacity: 1
     });
-
-    if (r.ok) {
-      savedEventIds.add(ev.id);
-      try { localStorage.setItem('eventura_saved_ids', JSON.stringify(Array.from(savedEventIds))); } catch(e) {}
-      // Update button appearance
-      var cardBtn = document.querySelector('.event-card[data-id="' + ev.id + '"] .notion-btn');
-      if (cardBtn) cardBtn.classList.add('saved');
-      document.getElementById('notion-modal').classList.remove('open');
-      showToast('Saved to Notion ✓');
-    } else {
-      throw new Error('Save failed');
-    }
-  } catch(err) {
-    // Fallback: open Notion directly
-    document.getElementById('notion-modal').classList.remove('open');
-    showToast('Saved locally — open Notion to add manually');
-  }
-
-  btn.disabled = false;
-  btn.textContent = 'Save to Notion';
-  pendingNotionEvent = null;
+    var pop = document.createElement('div');
+    pop.innerHTML = '<b></b><span></span><br><a target="_blank" rel="noopener">Tickets →</a>';
+    pop.querySelector('b').textContent = ev.name || '';
+    pop.querySelector('span').textContent = [ev.date, ev.time, ev.venue].filter(Boolean).join(' · ');
+    pop.querySelector('a').href = ticketUrl(ev);
+    m.bindPopup(pop);
+    m.on('click', function () { flashCard(ev.id); });
+    m.addTo(markerLayer);
+  });
+  var missing = mapPoints.length - withPos.length;
+  note.hidden = !mapPoints.length || missing === 0;
+  note.textContent = missing + ' of ' + mapPoints.length + ' events have no exact location; use Directions on their cards.';
+  await fitMarkers();
+}
+async function fitMarkers() {
+  if (!map) return;
+  var pts = mapPoints.filter(function (ev) { return isFinite(parseFloat(ev.lat)) && isFinite(parseFloat(ev.lng)); })
+    .map(function (ev) { return [parseFloat(ev.lat), parseFloat(ev.lng)]; });
+  if (pts.length > 1) { map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); return; }
+  if (pts.length === 1) { map.setView(pts[0], 14); return; }
+  var c = await geocodeCity(lastSearch.location);
+  if (c) map.setView(c, 12);
+}
+async function geocodeCity(name) {
+  if (!name) return null;
+  var q = name.split(',')[0].trim();
+  if (cityCache[q]) return cityCache[q];
+  try {
+    var r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(q));
+    var d = await r.json();
+    if (d.results && d.results[0]) return (cityCache[q] = [d.results[0].latitude, d.results[0].longitude]);
+  } catch (e) {}
+  return null;
+}
+function flashCard(id) {
+  var el = document.querySelector('.event-card[data-id="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+  if (!el || currentView === 'map') return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.add('flash');
+  setTimeout(function () { el.classList.remove('flash'); }, 1600);
+}
+function mapsUrl(ev) {
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent([ev.venue || ev.name, ev.address, ev.city].filter(Boolean).join(', '));
 }
 
 // ── CALENDAR ──
-function addToCalendar(evJson) {
-  var ev = JSON.parse(evJson);
-
-  // Build .ics content
-  var now = new Date();
-  var dtStamp = now.toISOString().replace(/[-:]/g,'').split('.')[0] + 'Z';
-
-  // Best-effort date parsing
-  var dtStart = 'TZID=Europe/Amsterdam:' + now.toISOString().slice(0,10).replace(/-/g,'') + 'T190000';
-  var dtEnd   = 'TZID=Europe/Amsterdam:' + now.toISOString().slice(0,10).replace(/-/g,'') + 'T220000';
-
-  var ics = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Eventura//EN',
-    'BEGIN:VEVENT',
-    'UID:' + ev.id + '@eventura',
-    'DTSTAMP:' + dtStamp,
-    'DTSTART;' + dtStart,
-    'DTEND;' + dtEnd,
-    'SUMMARY:' + (ev.name || '').replace(/,/g,'\\,'),
-    'DESCRIPTION:' + (ev.description || '').replace(/\n/g,'\\n').replace(/,/g,'\\,') + (ev.ticketUrl ? '\\n\\nTickets: ' + ev.ticketUrl : ''),
-    'LOCATION:' + (ev.venue || '') + (ev.address ? ', ' + ev.address : '') + (ev.city ? ', ' + ev.city : ''),
-    'END:VEVENT',
-    'END:VCALENDAR'
-  ].join('\r\n');
-
-  // Open Google Calendar pre-filled instead (more reliable cross-platform)
-  var gcParams = new URLSearchParams({
+function addToCalendar(ev) {
+  var pd = parseEventDate(ev.date);
+  var pt = parseTime(ev.time);
+  var p2 = function (n) { return String(n).padStart(2, '0'); };
+  var params = {
     action: 'TEMPLATE',
     text: ev.name || '',
-    details: (ev.description || '') + (ev.ticketUrl ? '\n\nTickets: ' + ev.ticketUrl : ''),
-    location: (ev.venue || '') + (ev.city ? ', ' + ev.city : ''),
-  });
-  window.open('https://calendar.google.com/calendar/render?' + gcParams.toString(), '_blank');
+    details: (ev.description || '') + (safeUrl(ev.ticketUrl) ? '\n\nTickets: ' + ev.ticketUrl : ''),
+    location: [ev.venue, ev.address, ev.city].filter(Boolean).join(', ')
+  };
+  if (pd) {
+    if (pt) {
+      var start = new Date(pd.y, pd.mo, pd.d, pt.h, pt.m);
+      var end = new Date(start.getTime() + 3 * 3600 * 1000);
+      var f = function (d) { return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + 'T' + p2(d.getHours()) + p2(d.getMinutes()) + '00'; };
+      params.dates = f(start) + '/' + f(end);
+    } else {
+      var s = new Date(pd.y, pd.mo, pd.d), e2 = new Date(pd.y, pd.mo, pd.d + 1);
+      var g = function (d) { return d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()); };
+      params.dates = g(s) + '/' + g(e2);
+    }
+  }
+  window.open('https://calendar.google.com/calendar/render?' + new URLSearchParams(params).toString(), '_blank', 'noopener');
   showToast('Opening Google Calendar…');
 }
 
 // ── SHARE ALL ──
 function openShareBar() {
-  if (!allEvents.length) return;
-  var bar = document.getElementById('share-results-bar');
-  var btns = document.getElementById('share-bar-btns');
-  var loc = document.getElementById('location-input').value;
-
-  var text = '🗓 Events in ' + loc + ':\n\n' +
-    allEvents.slice(0, 10).map(function(ev) {
-      return '• ' + ev.name + ' — ' + (ev.date || 'TBC') + (ev.venue ? ' @ ' + ev.venue : '') + (ev.ticketUrl ? '\n  ' + ev.ticketUrl : '');
-    }).join('\n\n');
-
-  var waHref = 'https://wa.me/?text=' + encodeURIComponent(text);
-  var emailHref = 'mailto:?subject=' + encodeURIComponent('Events in ' + loc) + '&body=' + encodeURIComponent(text);
-
-  btns.innerHTML =
-    '<a class="share-bar-btn" href="' + waHref + '" target="_blank" rel="noopener">' +
-      '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.149-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>' +
-      'WhatsApp' +
-    '</a>' +
-    '<a class="share-bar-btn" href="' + emailHref + '">' +
-      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>' +
-      'Outlook / Email' +
-    '</a>';
-
-  bar.classList.add('visible');
+  var list = viewEvents.length ? viewEvents : currentList();
+  if (!list.length) return;
+  var title = showingSaved ? 'My saved events' : 'Events in ' + cap(lastSearch.location) + ', ' + lastSearch.label;
+  var text = '🗓 ' + title + ':\n\n' + list.slice(0, 10).map(function (ev) {
+    return '• ' + ev.name + ' — ' + (ev.date || 'TBC') + (ev.venue ? ' @ ' + ev.venue : '') + (safeUrl(ev.ticketUrl) ? '\n  ' + ev.ticketUrl : '');
+  }).join('\n\n');
+  var wa = 'https://wa.me/?text=' + encodeURIComponent(text);
+  var mail = 'mailto:?subject=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(text);
+  document.getElementById('share-bar-btns').innerHTML =
+    '<a class="share-bar-btn" href="' + wa + '" target="_blank" rel="noopener">WhatsApp</a>' +
+    '<a class="share-bar-btn" href="' + mail + '">Email</a>' +
+    '<button class="share-bar-btn" id="copy-btn">Copy list</button>';
+  document.getElementById('copy-btn').addEventListener('click', function () {
+    navigator.clipboard.writeText(text).then(function () { showToast('Copied'); }, function () { showToast('Copy not allowed here'); });
+  });
+  document.getElementById('share-results-bar').classList.add('visible');
 }
 
 // ── UI HELPERS ──
+var loadingTimer = null;
 function showLoading(msg) {
-  document.getElementById('empty-state').style.display = 'none';
+  document.getElementById('empty-state').hidden = true;
   document.getElementById('events-container').hidden = true;
   document.getElementById('load-more-btn').style.display = 'none';
-  document.getElementById('loading-text').textContent = msg || 'Searching…';
-  document.getElementById('loading-state').style.display = 'flex';
-  document.getElementById('search-btn').disabled = true;
+  document.getElementById('result-tabs').innerHTML = '';
+  document.getElementById('share-all-btn').hidden = true;
+  document.getElementById('bar-title').firstChild.textContent = 'Searching…';
   document.getElementById('result-count').textContent = '';
+  document.getElementById('skeletons').innerHTML = new Array(6).join('<div class="skel"><div class="a"></div><div class="l"></div><div class="l s"></div></div>');
+  document.getElementById('loading-state').hidden = false;
+  document.getElementById('search-btn').disabled = true;
+  setLoadingMsg(msg);
+  var tips = ['Checking listings and venue sites…', 'Looking for ticket links…', 'Sorting by category…'];
+  var i = 0;
+  clearInterval(loadingTimer);
+  loadingTimer = setInterval(function () { setLoadingMsg(tips[i++ % tips.length]); }, 3500);
 }
-
+function setLoadingMsg(m) { document.getElementById('loading-msg').textContent = m; }
 function hideLoading() {
-  document.getElementById('loading-state').style.display = 'none';
+  clearInterval(loadingTimer);
+  document.getElementById('loading-state').hidden = true;
   document.getElementById('search-btn').disabled = false;
 }
-
-function showEmpty(msg) {
-  document.getElementById('empty-state').style.display = 'flex';
-  document.querySelector('.empty-title').textContent = 'No results';
-  document.querySelector('.empty-sub').textContent = msg;
+function showMessage(title, sub) {
+  var es = document.getElementById('empty-state');
+  es.querySelector('h2').textContent = title;
+  es.querySelector('p').textContent = sub;
+  es.hidden = false;
   document.getElementById('events-container').hidden = true;
+  document.getElementById('load-more-btn').style.display = 'none';
+  document.getElementById('bar-title').firstChild.textContent = showingSaved ? 'Saved events' : 'No results';
+  document.getElementById('result-count').textContent = '';
 }
-
 function showToast(msg) {
   var t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.add('show');
-  setTimeout(function() { t.classList.remove('show'); }, 2800);
+  clearTimeout(t._h);
+  t._h = setTimeout(function () { t.classList.remove('show'); }, 2600);
 }
-
 function escHtml(s) {
-  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
-
 function buildWhatsAppLink(ev) {
   var text = '🎉 ' + ev.name + '\n📅 ' + (ev.date || 'TBC') + (ev.time ? ' · ' + ev.time : '') +
     '\n📍 ' + (ev.venue || '') + (ev.city ? ', ' + ev.city : '') +
-    '\n🎟 ' + (ev.price || 'TBC') +
-    (ev.ticketUrl ? '\n\n' + ev.ticketUrl : '');
+    '\n🎟 ' + (ev.price || 'TBC') + (safeUrl(ev.ticketUrl) ? '\n\n' + ev.ticketUrl : '');
   return 'https://wa.me/?text=' + encodeURIComponent(text);
 }
-
 function buildEmailLink(ev) {
-  var subj = ev.name || 'Event';
-  var body = ev.name + '\n\n' +
-    'Date: ' + (ev.date || 'TBC') + (ev.time ? ' · ' + ev.time : '') + '\n' +
-    'Venue: ' + (ev.venue || '') + (ev.city ? ', ' + ev.city : '') + '\n' +
-    'Price: ' + (ev.price || 'TBC') + '\n' +
-    (ev.description ? '\n' + ev.description + '\n' : '') +
-    (ev.ticketUrl ? '\nTickets: ' + ev.ticketUrl : '');
-  return 'mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(body);
+  var body = ev.name + '\n\nDate: ' + (ev.date || 'TBC') + (ev.time ? ' · ' + ev.time : '') +
+    '\nVenue: ' + (ev.venue || '') + (ev.city ? ', ' + ev.city : '') +
+    '\nPrice: ' + (ev.price || 'TBC') + (ev.description ? '\n\n' + ev.description : '') +
+    (safeUrl(ev.ticketUrl) ? '\n\nTickets: ' + ev.ticketUrl : '');
+  return 'mailto:?subject=' + encodeURIComponent(ev.name || 'Event') + '&body=' + encodeURIComponent(body);
 }
 </script>
+</body>
+</html>
