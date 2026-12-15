@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Inter+Tight:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
 /* ── Afterhours design tokens ── */
 :root{
@@ -170,14 +170,16 @@ h1{font:900 clamp(36px,7vw,84px)/.95 var(--display);font-stretch:118%;letter-spa
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
 /* ── LEAFLET THEMING ── */
-.leaflet-container{font-family:var(--body);background:var(--bg3)}
-.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:var(--bg2);color:var(--ink);border-radius:12px}
-.leaflet-popup-content{margin:12px 14px;font-size:14px;line-height:1.4}
-.leaflet-popup-content b{font:800 15px var(--display);display:block;margin-bottom:2px}
-.leaflet-popup-content a{color:var(--acc);font-weight:600}
-.leaflet-control-attribution{background:color-mix(in srgb,var(--bg2) 80%,transparent)!important;color:var(--ink3)!important}
-.leaflet-control-attribution a{color:var(--ink2)!important}
-.leaflet-bar a{background:var(--bg2)!important;color:var(--ink)!important;border-color:var(--line)!important}
+.maplibregl-map{font-family:var(--body)}
+.pin{width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer}
+.maplibregl-popup-content{background:var(--bg2);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.4;box-shadow:var(--shadow)}
+.maplibregl-popup-content b{font:800 15px var(--display);display:block;margin-bottom:2px;padding-right:16px}
+.maplibregl-popup-content a{color:var(--acc);font-weight:600}
+.maplibregl-popup-close-button{color:var(--ink3);font-size:18px;width:28px;height:28px}
+.maplibregl-popup-anchor-top .maplibregl-popup-tip{border-bottom-color:var(--bg2)}
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip{border-top-color:var(--bg2)}
+.maplibregl-popup-anchor-left .maplibregl-popup-tip{border-right-color:var(--bg2)}
+.maplibregl-popup-anchor-right .maplibregl-popup-tip{border-left-color:var(--bg2)}
 
 footer{color:var(--ink3);font-size:13px;padding-bottom:40px}
 
@@ -299,7 +301,7 @@ footer{color:var(--ink3);font-size:13px;padding-bottom:40px}
 
 <footer class="gut"><div class="wrap">Event details come from live web search and can change. Always check the ticket link before you go.</div></footer>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 // ── STATE ──
 var PROXY_URL = '/.netlify/functions/proxy';
@@ -314,7 +316,7 @@ var resultFilter = 'all';
 var showingSaved = false;
 var lastSearch = { location: '', label: '' };
 var saved = {};
-var map = null, markerLayer = null, cityCache = {};
+var map = null, markers = [], cityCache = {};
 
 var CAT_CONFIG = {
   music:    { label: 'Music & Concerts',     short: 'Music',     color: '#7c3aed', deep: '#1f0b45' },
@@ -753,25 +755,27 @@ function setView(v) {
   document.querySelectorAll('.view-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.view === v); });
   if (v !== 'cards') {
     ensureMap();
-    setTimeout(function () { if (map) { map.invalidateSize(); fitMarkers(); } }, 60);
+    setTimeout(function () { if (map) { map.resize(); fitMarkers(); } }, 60);
   }
 }
 
-// ── MAP (Leaflet + OpenStreetMap / CARTO tiles, no API key) ──
-var tileLayer = null, mapPoints = [];
-function setTiles() {
-  if (tileLayer) map.removeLayer(tileLayer);
-  var style = document.documentElement.dataset.theme === 'light' ? 'light_all' : 'dark_all';
-  tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/' + style + '/{z}/{x}/{y}{r}.png', {
-    maxZoom: 19, subdomains: 'abcd',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-  }).addTo(map);
+// ── MAP (MapLibre + OpenFreeMap vector tiles: free, no API key) ──
+var mapPoints = [];
+function styleUrl() {
+  return 'https://tiles.openfreemap.org/styles/' + (document.documentElement.dataset.theme === 'light' ? 'positron' : 'dark');
 }
+function setTiles() { if (map) map.setStyle(styleUrl()); }
+function hasPos(ev) { return isFinite(parseFloat(ev.lat)) && isFinite(parseFloat(ev.lng)); }
 function ensureMap() {
-  if (map || typeof L === 'undefined') return;
-  map = L.map('map', { zoomControl: true, scrollWheelZoom: true }).setView([52.37, 4.9], 12);
-  setTiles();
-  markerLayer = L.layerGroup().addTo(map);
+  if (map || typeof maplibregl === 'undefined') return;
+  map = new maplibregl.Map({
+    container: 'map',
+    style: styleUrl(),
+    center: [4.9, 52.37],
+    zoom: 11,
+    attributionControl: { compact: true }
+  });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
   drawMarkers();
 }
 function updateMap(events) {
@@ -780,22 +784,25 @@ function updateMap(events) {
 }
 async function drawMarkers() {
   if (!map) return;
-  markerLayer.clearLayers();
+  markers.forEach(function (m) { m.remove(); });
+  markers = [];
   var note = document.getElementById('map-note');
-  var withPos = mapPoints.filter(function (ev) { return isFinite(parseFloat(ev.lat)) && isFinite(parseFloat(ev.lng)); });
+  var withPos = mapPoints.filter(hasPos);
   withPos.forEach(function (ev) {
-    var c = catOf(ev.category);
-    var m = L.circleMarker([parseFloat(ev.lat), parseFloat(ev.lng)], {
-      radius: 9, color: '#ffffff', weight: 2, fillColor: c.color, fillOpacity: 1
-    });
+    var el = document.createElement('div');
+    el.className = 'pin';
+    el.style.background = catOf(ev.category).color;
+    el.title = ev.name || '';
     var pop = document.createElement('div');
     pop.innerHTML = '<b></b><span></span><br><a target="_blank" rel="noopener">Tickets →</a>';
     pop.querySelector('b').textContent = ev.name || '';
     pop.querySelector('span').textContent = [ev.date, ev.time, ev.venue].filter(Boolean).join(' · ');
     pop.querySelector('a').href = ticketUrl(ev);
-    m.bindPopup(pop);
-    m.on('click', function () { flashCard(ev.id); });
-    m.addTo(markerLayer);
+    el.addEventListener('click', function () { flashCard(ev.id); });
+    markers.push(new maplibregl.Marker({ element: el })
+      .setLngLat([parseFloat(ev.lng), parseFloat(ev.lat)])
+      .setPopup(new maplibregl.Popup({ offset: 14, maxWidth: '260px' }).setDOMContent(pop))
+      .addTo(map));
   });
   var missing = mapPoints.length - withPos.length;
   note.hidden = !mapPoints.length || missing === 0;
@@ -804,12 +811,15 @@ async function drawMarkers() {
 }
 async function fitMarkers() {
   if (!map) return;
-  var pts = mapPoints.filter(function (ev) { return isFinite(parseFloat(ev.lat)) && isFinite(parseFloat(ev.lng)); })
-    .map(function (ev) { return [parseFloat(ev.lat), parseFloat(ev.lng)]; });
-  if (pts.length > 1) { map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); return; }
-  if (pts.length === 1) { map.setView(pts[0], 14); return; }
+  var pts = mapPoints.filter(hasPos).map(function (ev) { return [parseFloat(ev.lng), parseFloat(ev.lat)]; });
+  if (pts.length > 1) {
+    var b = pts.reduce(function (bb, p) { return bb.extend(p); }, new maplibregl.LngLatBounds(pts[0], pts[0]));
+    map.fitBounds(b, { padding: 50, maxZoom: 15, duration: 600 });
+    return;
+  }
+  if (pts.length === 1) { map.jumpTo({ center: pts[0], zoom: 14 }); return; }
   var c = await geocodeCity(lastSearch.location);
-  if (c) map.setView(c, 12);
+  if (c) map.jumpTo({ center: [c[1], c[0]], zoom: 11 });
 }
 async function geocodeCity(name) {
   if (!name) return null;
