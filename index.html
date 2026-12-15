@@ -844,7 +844,7 @@ async function drawMarkers() {
   if (!map) return;
   var token = ++drawToken;
   var note = document.getElementById('map-note');
-  var km = Math.max(15, (+document.getElementById('radius').value || 25) * 1.5);
+  var km = Math.max(15, (+document.getElementById('radius').value || 0) * 1.5); // 0 km still covers the whole city
   var c0 = await geocodeCity(lastSearch.location);
   var fallback = c0 ? [c0[1], c0[0]] : null;
   if (mapPoints.length) { note.hidden = false; note.textContent = 'Finding venues…'; }
