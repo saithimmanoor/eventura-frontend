@@ -803,8 +803,11 @@ async function photon(q, center, km, venueOnly) {
   var bbox = [center[0] - dLng, center[1] - dLat, center[0] + dLng, center[1] + dLat].map(function (n) { return n.toFixed(4); }).join(',');
   var res = null;
   try {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 6000);
     var r = await fetch('https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(q) + '&bbox=' + bbox +
-      '&lat=' + center[1].toFixed(4) + '&lon=' + center[0].toFixed(4));
+      '&lat=' + center[1].toFixed(4) + '&lon=' + center[0].toFixed(4), ctl ? { signal: ctl.signal } : undefined);
+    clearTimeout(timer);
     if (!r.ok) return null; // don't cache failures
     var d = await r.json();
     var f = d.features && d.features[0];
@@ -840,48 +843,82 @@ async function locateEvent(ev, fallbackCenter, km) {
   ev._located = true;
 }
 var drawToken = 0;
+// Every event gets a pin straight away (dashed, near the centre); pins move to the
+// real venue as lookups come back, a few at a time.
 async function drawMarkers() {
   if (!map) return;
   var token = ++drawToken;
   var note = document.getElementById('map-note');
   var km = Math.max(15, (+document.getElementById('radius').value || 0) * 1.5); // 0 km still covers the whole city
-  var c0 = await geocodeCity(lastSearch.location);
-  var fallback = c0 ? [c0[1], c0[0]] : null;
-  if (mapPoints.length) { note.hidden = false; note.textContent = 'Finding venues…'; }
-  for (var i = 0; i < mapPoints.length; i++) {
-    await locateEvent(mapPoints[i], fallback, km);
-    if (token !== drawToken) return; // a newer search replaced these results
-  }
   markers.forEach(function (m) { m.remove(); });
   markers = [];
-  // Spread events that share an approximate spot so they don't hide each other
-  var approxN = 0;
-  mapPoints.filter(hasPos).forEach(function (ev) {
-    var pos = ev._pos;
-    if (ev._approx) {
-      var a = approxN++ * 2.4, rr = 0.004 * Math.sqrt(approxN);
-      pos = [pos[0] + rr * Math.cos(a), pos[1] + rr * Math.sin(a)];
-    }
-    var el = document.createElement('div');
-    el.className = 'pin' + (ev._approx ? ' approx' : '');
-    el.style.background = catOf(ev.category).color;
-    el.title = ev.name || '';
-    var pop = document.createElement('div');
-    pop.innerHTML = '<b></b><span></span><em hidden>Approximate location, venue not found on the map</em><br><a target="_blank" rel="noopener">Tickets →</a>';
-    pop.querySelector('b').textContent = ev.name || '';
-    pop.querySelector('span').textContent = [ev.date, ev.time, ev.venue].filter(Boolean).join(' · ');
-    pop.querySelector('em').hidden = !ev._approx;
-    pop.querySelector('a').href = ticketUrl(ev);
-    el.addEventListener('click', function () { flashCard(ev.id); });
-    markers.push(new maplibregl.Marker({ element: el })
-      .setLngLat(pos)
-      .setPopup(new maplibregl.Popup({ offset: 14, maxWidth: '260px' }).setDOMContent(pop))
-      .addTo(map));
+  if (!mapPoints.length) { note.hidden = true; return; }
+  var c0 = await geocodeCity(lastSearch.location);
+  if (token !== drawToken) return;
+  var fallback = c0 ? [c0[1], c0[0]] : [map.getCenter().lng, map.getCenter().lat];
+  var byId = {};
+  mapPoints.forEach(function (ev, n) {
+    if (!ev._located) { ev._pos = fallback; ev._approx = true; }
+    byId[ev.id] = addPin(ev, n);
   });
+  updateNote(true);
+  fitMarkers();
+  var todo = mapPoints.filter(function (ev) { return !ev._located; });
+  var next = 0;
+  async function worker() {
+    while (next < todo.length) {
+      var ev = todo[next++];
+      await locateEvent(ev, fallback, km);
+      if (token !== drawToken) return;
+      var m = byId[ev.id];
+      if (m && !ev._approx) {
+        m.setLngLat(ev._pos);
+        m.getElement().classList.remove('approx');
+        var pe = m.__pop && m.__pop.querySelector('em');
+        if (pe) pe.hidden = true;
+      }
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  if (token !== drawToken) return;
+  // Re-spread whatever is still approximate, then fit to the real venues
+  var approxN = 0;
+  mapPoints.forEach(function (ev) {
+    if (!ev._approx) return;
+    var a = approxN++ * 2.4, rr = 0.004 * Math.sqrt(approxN);
+    byId[ev.id].setLngLat([ev._pos[0] + rr * Math.cos(a), ev._pos[1] + rr * Math.sin(a)]);
+  });
+  updateNote(false);
+  fitMarkers();
+}
+function addPin(ev, n) {
+  var el = document.createElement('div');
+  el.className = 'pin' + (ev._approx ? ' approx' : '');
+  el.style.background = catOf(ev.category).color;
+  el.title = ev.name || '';
+  var pop = document.createElement('div');
+  pop.innerHTML = '<b></b><span></span><em hidden>Approximate location, venue not found on the map</em><br><a target="_blank" rel="noopener">Tickets →</a>';
+  pop.querySelector('b').textContent = ev.name || '';
+  pop.querySelector('span').textContent = [ev.date, ev.time, ev.venue].filter(Boolean).join(' · ');
+  pop.querySelector('em').hidden = !ev._approx;
+  pop.querySelector('a').href = ticketUrl(ev);
+  el.addEventListener('click', function () { flashCard(ev.id); });
+  var pos = ev._pos;
+  if (ev._approx) { var a = n * 2.4, rr = 0.004 * Math.sqrt(n + 1); pos = [pos[0] + rr * Math.cos(a), pos[1] + rr * Math.sin(a)]; }
+  var m = new maplibregl.Marker({ element: el })
+    .setLngLat(pos)
+    .setPopup(new maplibregl.Popup({ offset: 14, maxWidth: '260px' }).setDOMContent(pop))
+    .addTo(map);
+  m.__pop = pop;
+  markers.push(m);
+  return m;
+}
+function updateNote(busy) {
+  var note = document.getElementById('map-note');
   var approx = mapPoints.filter(function (ev) { return ev._approx; }).length;
+  if (busy && approx) { note.hidden = false; note.textContent = 'Finding venues on the map…'; return; }
   note.hidden = !approx;
   note.textContent = approx + ' of ' + mapPoints.length + (approx === 1 ? ' venue' : ' venues') + ' couldn\'t be found on the map. Dashed pins sit near the city centre; use Directions on the card.';
-  await fitMarkers();
 }
 async function fitMarkers() {
   if (!map) return;
