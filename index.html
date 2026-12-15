@@ -221,9 +221,10 @@ footer{color:var(--ink3);font-size:13px;padding-bottom:40px}
         <input id="location-input" type="text" placeholder="City, e.g. Amsterdam" autocomplete="off" spellcheck="false">
       </label>
       <select id="radius" aria-label="Search radius">
+        <option value="0" selected>0 km · city only</option>
         <option value="5">5 km</option>
         <option value="10">10 km</option>
-        <option value="25" selected>25 km</option>
+        <option value="25">25 km</option>
         <option value="50">50 km</option>
         <option value="100">100 km</option>
       </select>
@@ -354,7 +355,7 @@ function catOf(k) { return CAT_CONFIG[k] || FALLBACK_CAT; }
     var last = JSON.parse(localStorage.getItem('eventura_last') || 'null');
     if (last) {
       document.getElementById('location-input').value = last.location || '';
-      if (last.radius) document.getElementById('radius').value = last.radius;
+      if (last.r2 != null) document.getElementById('radius').value = last.r2;
     }
   } catch (e) {}
 
@@ -517,7 +518,7 @@ async function runSearch() {
   var dateRange = getDateRange();
   if (!dateRange) { showToast('Pick both custom dates first'); return; }
   var radius = document.getElementById('radius').value;
-  try { localStorage.setItem('eventura_last', JSON.stringify({ location: location, radius: radius })); } catch (e) {}
+  try { localStorage.setItem('eventura_last', JSON.stringify({ location: location, r2: radius })); } catch (e) {}
 
   var cats = selectedCategories.size === 0
     ? Object.keys(CAT_CONFIG).map(function (k) { return CAT_CONFIG[k].label; })
@@ -533,7 +534,7 @@ async function runSearch() {
     'Return ONLY a valid JSON array of 6-10 events. No markdown, no commentary, no extra text.\n' +
     'Use category "nightlife" for nightclub nights, DJ sets, raves, club parties and late-night bar events (check Resident Advisor, Dice.fm and club websites); use "music" for concerts and live gigs.';
 
-  var userMsg = 'Find 6-10 upcoming events within ' + radius + ' km of ' + location + ' from ' + dateRange.from + ' to ' + dateRange.to +
+  var userMsg = 'Find 6-10 upcoming events ' + (radius === '0' ? 'in ' + location + ' itself (inside the city only, not surrounding towns)' : 'within ' + radius + ' km of ' + location) + ' from ' + dateRange.from + ' to ' + dateRange.to +
     '. Categories: ' + cats.join(', ') + '. Return JSON array only.';
 
   var body = function (messages) {
