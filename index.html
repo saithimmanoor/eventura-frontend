@@ -172,6 +172,8 @@ h1{font:900 clamp(36px,7vw,84px)/.95 var(--display);font-stretch:118%;letter-spa
 /* ── LEAFLET THEMING ── */
 .maplibregl-map{font-family:var(--body)}
 .pin{width:18px;height:18px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer}
+.pin.approx{border-style:dashed;opacity:.75;width:22px;height:22px}
+.maplibregl-popup-content em{display:block;font-style:normal;color:var(--ink3);font-size:13px;margin-top:4px}
 .maplibregl-popup-content{background:var(--bg2);color:var(--ink);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.4;box-shadow:var(--shadow)}
 .maplibregl-popup-content b{font:800 15px var(--display);display:block;margin-bottom:2px;padding-right:16px}
 .maplibregl-popup-content a{color:var(--acc);font-weight:600}
@@ -219,9 +221,10 @@ footer{color:var(--ink3);font-size:13px;padding-bottom:40px}
         <input id="location-input" type="text" placeholder="City, e.g. Amsterdam" autocomplete="off" spellcheck="false">
       </label>
       <select id="radius" aria-label="Search radius">
+        <option value="0" selected>0 km</option>
         <option value="5">5 km</option>
         <option value="10">10 km</option>
-        <option value="25" selected>25 km</option>
+        <option value="25">25 km</option>
         <option value="50">50 km</option>
         <option value="100">100 km</option>
       </select>
@@ -352,7 +355,7 @@ function catOf(k) { return CAT_CONFIG[k] || FALLBACK_CAT; }
     var last = JSON.parse(localStorage.getItem('eventura_last') || 'null');
     if (last) {
       document.getElementById('location-input').value = last.location || '';
-      if (last.radius) document.getElementById('radius').value = last.radius;
+      if (last.r2 != null) document.getElementById('radius').value = last.r2;
     }
   } catch (e) {}
 
@@ -515,7 +518,7 @@ async function runSearch() {
   var dateRange = getDateRange();
   if (!dateRange) { showToast('Pick both custom dates first'); return; }
   var radius = document.getElementById('radius').value;
-  try { localStorage.setItem('eventura_last', JSON.stringify({ location: location, radius: radius })); } catch (e) {}
+  try { localStorage.setItem('eventura_last', JSON.stringify({ location: location, r2: radius })); } catch (e) {}
 
   var cats = selectedCategories.size === 0
     ? Object.keys(CAT_CONFIG).map(function (k) { return CAT_CONFIG[k].label; })
@@ -526,12 +529,12 @@ async function runSearch() {
   showLoading('Searching the web for events in ' + location + '…');
 
   var systemPrompt = 'You are an event discovery agent. Search for real upcoming events and return a JSON array. Be fast — do 1-2 searches maximum.\n\n' +
-    'Each event: {"id":"unique","name":"Event name","category":"music|nightlife|food|arts|comedy|festivals|sports|wellness|family|learning|themed","date":"e.g. Sat 21 Nov 2026","time":"e.g. 20:00 or TBC","venue":"Venue name","city":"City","address":"Address or null","description":"One sentence.","price":"e.g. €15 or Free","ticketUrl":"URL","lat":number or null,"lng":number or null}\n\n' +
-    'lat/lng: the venue\'s approximate coordinates if you know them, otherwise null.\n' +
+    'Each event: {"id":"unique","name":"Event name","category":"music|nightlife|food|arts|comedy|festivals|sports|wellness|family|learning|themed","date":"e.g. Sat 21 Nov 2026","time":"e.g. 20:00 or TBC","venue":"Venue name","city":"City","address":"Street address or null","description":"One sentence.","price":"e.g. €15 or Free","ticketUrl":"URL"}\n\n' +
+    'venue must be the venue\'s real full name exactly as listed (not a word from the event title); give the street address when the listing shows it.\n' +
     'Return ONLY a valid JSON array of 6-10 events. No markdown, no commentary, no extra text.\n' +
     'Use category "nightlife" for nightclub nights, DJ sets, raves, club parties and late-night bar events (check Resident Advisor, Dice.fm and club websites); use "music" for concerts and live gigs.';
 
-  var userMsg = 'Find 6-10 upcoming events within ' + radius + ' km of ' + location + ' from ' + dateRange.from + ' to ' + dateRange.to +
+  var userMsg = 'Find 6-10 upcoming events ' + (radius === '0' ? 'in ' + location + ' itself (inside the city only, not surrounding towns)' : 'within ' + radius + ' km of ' + location) + ' from ' + dateRange.from + ' to ' + dateRange.to +
     '. Categories: ' + cats.join(', ') + '. Return JSON array only.';
 
   var body = function (messages) {
@@ -765,7 +768,7 @@ function styleUrl() {
   return 'https://tiles.openfreemap.org/styles/' + (document.documentElement.dataset.theme === 'light' ? 'positron' : 'dark');
 }
 function setTiles() { if (map) map.setStyle(styleUrl()); }
-function hasPos(ev) { return isFinite(parseFloat(ev.lat)) && isFinite(parseFloat(ev.lng)); }
+function hasPos(ev) { return !!ev._pos; }
 function ensureMap() {
   if (map || typeof maplibregl === 'undefined') return;
   map = new maplibregl.Map({
@@ -782,42 +785,151 @@ function updateMap(events) {
   mapPoints = events || [];
   if (map) drawMarkers();
 }
+// Venue positions come from an OpenStreetMap lookup (Photon), limited to the searched area.
+// The AI's own coordinates were often wrong, so they are no longer used.
+var geoCache = {};
+try { geoCache = JSON.parse(localStorage.getItem('eventura_geo') || '{}') || {}; } catch (e) {}
+function saveGeo() { try { localStorage.setItem('eventura_geo', JSON.stringify(geoCache)); } catch (e) {} }
+function kmBetween(a, b) {
+  var R = 6371, r = Math.PI / 180;
+  var dLat = (b[1] - a[1]) * r, dLng = (b[0] - a[0]) * r;
+  var h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+async function photon(q, center, km, venueOnly) {
+  var key = (venueOnly ? 'v:' : '') + q.toLowerCase() + '|' + center.map(function (n) { return n.toFixed(2); }).join(',');
+  if (key in geoCache) return geoCache[key];
+  var dLat = km / 111, dLng = km / (111 * Math.cos(center[1] * Math.PI / 180));
+  var bbox = [center[0] - dLng, center[1] - dLat, center[0] + dLng, center[1] + dLat].map(function (n) { return n.toFixed(4); }).join(',');
+  var res = null;
+  try {
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 6000);
+    var r = await fetch('https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(q) + '&bbox=' + bbox +
+      '&lat=' + center[1].toFixed(4) + '&lon=' + center[0].toFixed(4), ctl ? { signal: ctl.signal } : undefined);
+    clearTimeout(timer);
+    if (!r.ok) return null; // don't cache failures
+    var d = await r.json();
+    var f = d.features && d.features[0];
+    if (f && f.geometry && f.geometry.coordinates) {
+      var p = f.properties || {};
+      var place = (p.osm_value === 'city' || p.osm_value === 'town' || p.osm_value === 'village' || p.type === 'city' || p.type === 'district');
+      // A bare venue name that only matches a road (e.g. "export") is not the venue
+      if (!place && !(venueOnly && p.osm_key === 'highway')) res = f.geometry.coordinates.slice(0, 2);
+    }
+  } catch (e) { return null; }
+  geoCache[key] = res;
+  saveGeo();
+  return res;
+}
+async function locateEvent(ev, fallbackCenter, km) {
+  if (ev._located) return;
+  var city = ev.city || lastSearch.location;
+  var c = await geocodeCity(city);
+  var center = c ? [c[1], c[0]] : fallbackCenter;
+  ev._pos = null; ev._approx = false;
+  if (center) {
+    var tries = [];
+    if (ev.venue && ev.address) tries.push(ev.venue + ', ' + ev.address);
+    if (ev.address) tries.push(ev.address + ', ' + city);
+    if (ev.venue) tries.push(ev.venue + ', ' + city);
+    var venueOnlyFrom = tries.length - (ev.venue ? 1 : 0);
+    for (var i = 0; i < tries.length && !ev._pos; i++) {
+      var p = await photon(tries[i], center, km, i >= venueOnlyFrom);
+      if (p && kmBetween(center, p) <= km) ev._pos = p;
+    }
+    if (!ev._pos) { ev._pos = center; ev._approx = true; }
+  }
+  ev._located = true;
+}
+var drawToken = 0;
+// Every event gets a pin straight away (dashed, near the centre); pins move to the
+// real venue as lookups come back, a few at a time.
 async function drawMarkers() {
   if (!map) return;
+  var token = ++drawToken;
+  var note = document.getElementById('map-note');
+  var km = Math.max(15, (+document.getElementById('radius').value || 0) * 1.5); // 0 km still covers the whole city
   markers.forEach(function (m) { m.remove(); });
   markers = [];
-  var note = document.getElementById('map-note');
-  var withPos = mapPoints.filter(hasPos);
-  withPos.forEach(function (ev) {
-    var el = document.createElement('div');
-    el.className = 'pin';
-    el.style.background = catOf(ev.category).color;
-    el.title = ev.name || '';
-    var pop = document.createElement('div');
-    pop.innerHTML = '<b></b><span></span><br><a target="_blank" rel="noopener">Tickets →</a>';
-    pop.querySelector('b').textContent = ev.name || '';
-    pop.querySelector('span').textContent = [ev.date, ev.time, ev.venue].filter(Boolean).join(' · ');
-    pop.querySelector('a').href = ticketUrl(ev);
-    el.addEventListener('click', function () { flashCard(ev.id); });
-    markers.push(new maplibregl.Marker({ element: el })
-      .setLngLat([parseFloat(ev.lng), parseFloat(ev.lat)])
-      .setPopup(new maplibregl.Popup({ offset: 14, maxWidth: '260px' }).setDOMContent(pop))
-      .addTo(map));
+  if (!mapPoints.length) { note.hidden = true; return; }
+  var c0 = await geocodeCity(lastSearch.location);
+  if (token !== drawToken) return;
+  var fallback = c0 ? [c0[1], c0[0]] : [map.getCenter().lng, map.getCenter().lat];
+  var byId = {};
+  mapPoints.forEach(function (ev, n) {
+    if (!ev._located) { ev._pos = fallback; ev._approx = true; }
+    byId[ev.id] = addPin(ev, n);
   });
-  var missing = mapPoints.length - withPos.length;
-  note.hidden = !mapPoints.length || missing === 0;
-  note.textContent = missing + ' of ' + mapPoints.length + ' events have no exact location; use Directions on their cards.';
-  await fitMarkers();
+  updateNote(true);
+  fitMarkers();
+  var todo = mapPoints.filter(function (ev) { return !ev._located; });
+  var next = 0;
+  async function worker() {
+    while (next < todo.length) {
+      var ev = todo[next++];
+      await locateEvent(ev, fallback, km);
+      if (token !== drawToken) return;
+      var m = byId[ev.id];
+      if (m && !ev._approx) {
+        m.setLngLat(ev._pos);
+        m.getElement().classList.remove('approx');
+        var pe = m.__pop && m.__pop.querySelector('em');
+        if (pe) pe.hidden = true;
+      }
+    }
+  }
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  if (token !== drawToken) return;
+  // Re-spread whatever is still approximate, then fit to the real venues
+  var approxN = 0;
+  mapPoints.forEach(function (ev) {
+    if (!ev._approx) return;
+    var a = approxN++ * 2.4, rr = 0.004 * Math.sqrt(approxN);
+    byId[ev.id].setLngLat([ev._pos[0] + rr * Math.cos(a), ev._pos[1] + rr * Math.sin(a)]);
+  });
+  updateNote(false);
+  fitMarkers();
+}
+function addPin(ev, n) {
+  var el = document.createElement('div');
+  el.className = 'pin' + (ev._approx ? ' approx' : '');
+  el.style.background = catOf(ev.category).color;
+  el.title = ev.name || '';
+  var pop = document.createElement('div');
+  pop.innerHTML = '<b></b><span></span><em hidden>Approximate location, venue not found on the map</em><br><a target="_blank" rel="noopener">Tickets →</a>';
+  pop.querySelector('b').textContent = ev.name || '';
+  pop.querySelector('span').textContent = [ev.date, ev.time, ev.venue].filter(Boolean).join(' · ');
+  pop.querySelector('em').hidden = !ev._approx;
+  pop.querySelector('a').href = ticketUrl(ev);
+  el.addEventListener('click', function () { flashCard(ev.id); });
+  var pos = ev._pos;
+  if (ev._approx) { var a = n * 2.4, rr = 0.004 * Math.sqrt(n + 1); pos = [pos[0] + rr * Math.cos(a), pos[1] + rr * Math.sin(a)]; }
+  var m = new maplibregl.Marker({ element: el })
+    .setLngLat(pos)
+    .setPopup(new maplibregl.Popup({ offset: 14, maxWidth: '260px' }).setDOMContent(pop))
+    .addTo(map);
+  m.__pop = pop;
+  markers.push(m);
+  return m;
+}
+function updateNote(busy) {
+  var note = document.getElementById('map-note');
+  var approx = mapPoints.filter(function (ev) { return ev._approx; }).length;
+  if (busy && approx) { note.hidden = false; note.textContent = 'Finding venues on the map…'; return; }
+  note.hidden = !approx;
+  note.textContent = approx + ' of ' + mapPoints.length + (approx === 1 ? ' venue' : ' venues') + ' couldn\'t be found on the map. Dashed pins sit near the city centre; use Directions on the card.';
 }
 async function fitMarkers() {
   if (!map) return;
-  var pts = mapPoints.filter(hasPos).map(function (ev) { return [parseFloat(ev.lng), parseFloat(ev.lat)]; });
+  var exact = mapPoints.filter(function (ev) { return ev._pos && !ev._approx; });
+  var pts = (exact.length ? exact : mapPoints.filter(hasPos)).map(function (ev) { return ev._pos; });
   if (pts.length > 1) {
     var b = pts.reduce(function (bb, p) { return bb.extend(p); }, new maplibregl.LngLatBounds(pts[0], pts[0]));
-    map.fitBounds(b, { padding: 50, maxZoom: 15, duration: 600 });
+    map.fitBounds(b, { padding: 60, maxZoom: 15, duration: 600 });
     return;
   }
-  if (pts.length === 1) { map.jumpTo({ center: pts[0], zoom: 14 }); return; }
+  if (pts.length === 1) { map.jumpTo({ center: pts[0], zoom: 13 }); return; }
   var c = await geocodeCity(lastSearch.location);
   if (c) map.jumpTo({ center: [c[1], c[0]], zoom: 11 });
 }
