@@ -282,7 +282,7 @@ footer{color:var(--ink3);font-size:13px;padding-bottom:40px}
           <p>Type a city, choose when and what you're into, and Eventura searches the web live for real events, with tickets.</p>
           <div class="ideas" id="ideas">
             <button data-city="Amsterdam" data-cat="nightlife">Amsterdam techno</button>
-            <button data-city="Rotterdam" data-cat="music">Rotterdam gigs</button>
+            <button data-city="Rotterdam" data-cat="concert">Rotterdam concerts</button>
             <button data-city="Utrecht" data-cat="food">Utrecht food</button>
             <button data-city="Berlin" data-cat="nightlife">Berlin clubs</button>
           </div>
@@ -322,7 +322,8 @@ var saved = {};
 var map = null, markers = [], cityCache = {};
 
 var CAT_CONFIG = {
-  music:    { label: 'Music & Concerts',     short: 'Music',     color: '#7c3aed', deep: '#1f0b45' },
+  concert:  { label: 'Concerts',             short: 'Concert',   color: '#e11d48', deep: '#3b0613' },
+  music:    { label: 'Live Music',           short: 'Music',     color: '#7c3aed', deep: '#1f0b45' },
   nightlife:{ label: 'Nightlife & Clubs',    short: 'Nightlife', color: '#4f46e5', deep: '#120f3a' },
   food:     { label: 'Food & Drink',         short: 'Food & drink', color: '#e07a12', deep: '#3a1b04' },
   arts:     { label: 'Arts & Culture',       short: 'Arts',      color: '#e0357f', deep: '#3a0d22' },
@@ -529,10 +530,10 @@ async function runSearch() {
   showLoading('Searching the web for events in ' + location + '…');
 
   var systemPrompt = 'You are an event discovery agent. Search for real upcoming events and return a JSON array. Be fast — do 1-2 searches maximum.\n\n' +
-    'Each event: {"id":"unique","name":"Event name","category":"music|nightlife|food|arts|comedy|festivals|sports|wellness|family|learning|themed","date":"e.g. Sat 21 Nov 2026","time":"e.g. 20:00 or TBC","venue":"Venue name","city":"City","address":"Street address or null","description":"One sentence.","price":"e.g. €15 or Free","ticketUrl":"URL"}\n\n' +
+    'Each event: {"id":"unique","name":"Event name","category":"concert|music|nightlife|food|arts|comedy|festivals|sports|wellness|family|learning|themed","date":"e.g. Sat 21 Nov 2026","time":"e.g. 20:00 or TBC","venue":"Venue name","city":"City","address":"Street address or null","description":"One sentence.","price":"e.g. €15 or Free","ticketUrl":"URL"}\n\n' +
     'venue must be the venue\'s real full name exactly as listed (not a word from the event title); give the street address when the listing shows it.\n' +
     'Return ONLY a valid JSON array of 6-10 events. No markdown, no commentary, no extra text.\n' +
-    'Use category "nightlife" for nightclub nights, DJ sets, raves, club parties and late-night bar events (check Resident Advisor, Dice.fm and club websites); use "music" for concerts and live gigs.';
+    'Use category "nightlife" for nightclub nights, DJ sets, raves, club parties and late-night bar events (check Resident Advisor, Dice.fm and club websites); use "concert" for ticketed concerts by a named artist or orchestra in a concert hall, arena, stadium or music venue (check Ticketmaster, Songkick, Bandsintown and venue sites); use "music" for other live music such as small bar gigs, jam sessions, open mics, choirs and free music events.';
 
   var userMsg = 'Find 6-10 upcoming events ' + (radius === '0' ? 'in ' + location + ' itself (inside the city only, not surrounding towns)' : 'within ' + radius + ' km of ' + location) + ' from ' + dateRange.from + ' to ' + dateRange.to +
     '. Categories: ' + cats.join(', ') + '. Return JSON array only.';
