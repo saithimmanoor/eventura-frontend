@@ -66,6 +66,10 @@ h1{font:900 clamp(36px,7vw,84px)/.95 var(--display);font-stretch:118%;letter-spa
 .filters{margin-top:18px;display:grid;gap:10px}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0;-webkit-overflow-scrolling:touch}
 .chips::-webkit-scrollbar{display:none}
+/* Wide screens: chips wrap onto extra lines so none are cut off */
+@media(min-width:641px){.chips{flex-wrap:wrap;overflow:visible}}
+/* Phones: one swipeable row that fades out at the edge to show there is more */
+@media(max-width:640px){.chips{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 36px),transparent);padding-right:32px}}
 .chip{flex:none;white-space:nowrap;height:40px;padding:0 16px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink2);font-size:14px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .18s}
 .chip:hover{border-color:var(--ink3);color:var(--ink)}
 .chip.active{background:var(--ink);border-color:var(--ink);color:var(--bg)}
