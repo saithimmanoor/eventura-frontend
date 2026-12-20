@@ -6,6 +6,13 @@
 <title>Eventura</title>
 <meta name="description" content="Eventura finds real upcoming events near you with live AI web search: nights out, gigs, festivals, food, arts and more.">
 <meta name="theme-color" content="#0c0c0d">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Eventura">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,500..900&family=Inter+Tight:wght@400;500;600&display=swap">
@@ -1064,6 +1071,11 @@ function buildEmailLink(ev) {
     '\nPrice: ' + (ev.price || 'TBC') + (ev.description ? '\n\n' + ev.description : '') +
     (safeUrl(ev.ticketUrl) ? '\n\nTickets: ' + ev.ticketUrl : '');
   return 'mailto:?subject=' + encodeURIComponent(ev.name || 'Event') + '&body=' + encodeURIComponent(body);
+}
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
 }
 </script>
 </body>
